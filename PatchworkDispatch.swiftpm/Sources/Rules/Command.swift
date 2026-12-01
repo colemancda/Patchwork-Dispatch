@@ -14,6 +14,9 @@ public enum Command: Hashable, Sendable {
     /// Runs the cards up to the next `endIf` only when the bridge ahead of the courier is raised.
     case ifBridgeUp
     case endIf
+    /// Runs the cards up to the next `endWhile` again and again while the tile ahead is free to walk onto.
+    case whileClear
+    case endWhile
 
     /// The repeat counts a Loop card can show; a new Loop card starts at the first.
     public static let loopTimes = 2...5
@@ -32,6 +35,8 @@ public enum Command: Hashable, Sendable {
         case .stitch: "❖"
         case .ifBridgeUp: "?"
         case .endIf: "⌟"
+        case .whileClear: "↻"
+        case .endWhile: "⤺"
         }
     }
 
@@ -49,6 +54,8 @@ public enum Command: Hashable, Sendable {
         case .stitch: "Stitch"
         case .ifBridgeUp: "If bridge up"
         case .endIf: "End if"
+        case .whileClear: "While clear"
+        case .endWhile: "End while"
         }
     }
 
@@ -69,6 +76,10 @@ public enum Command: Hashable, Sendable {
         self == .ifBridgeUp || self == .endIf
     }
 
+    public var isWhileCard: Bool {
+        self == .whileClear || self == .endWhile
+    }
+
     /// A Loop card with the next repeat count, wrapping from 5 back to 2; other cards are unchanged.
     public var withNextLoopCount: Command {
         guard case .loop(let times) = self else { return self }
@@ -80,7 +91,7 @@ public enum Command: Hashable, Sendable {
 
 extension Command: Codable, CustomStringConvertible {
     /// The command's name in the web build and in saves: move, left, right, pick, drop, lever,
-    /// loop2 … loop5, endloop, stitch, ifup, endif.
+    /// loop2 … loop5, endloop, stitch, ifup, endif, while, endwhile.
     public var key: String {
         switch self {
         case .move: "move"
@@ -94,6 +105,8 @@ extension Command: Codable, CustomStringConvertible {
         case .stitch: "stitch"
         case .ifBridgeUp: "ifup"
         case .endIf: "endif"
+        case .whileClear: "while"
+        case .endWhile: "endwhile"
         }
     }
 
@@ -109,6 +122,8 @@ extension Command: Codable, CustomStringConvertible {
         case "stitch": self = .stitch
         case "ifup": self = .ifBridgeUp
         case "endif": self = .endIf
+        case "while": self = .whileClear
+        case "endwhile": self = .endWhile
         default:
             guard key.hasPrefix("loop"), let times = Int(key.dropFirst(4)),
                   Command.loopTimes.contains(times) else { return nil }
