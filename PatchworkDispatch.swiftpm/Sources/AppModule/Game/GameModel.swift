@@ -31,6 +31,8 @@ final class GameModel {
     private(set) var activeQueue: Queue = .main
     private(set) var isRunning = false
     private(set) var animation: Animation?
+    /// Whether the cards are the level's solution, loaded by the Solve button and not edited since.
+    private(set) var isShowingSolution = false
     /// A message that replaces the run's own until the next step.
     private var notice: String?
     /// Seconds per command, as the web build's tuning panel sets it.
@@ -165,6 +167,7 @@ final class GameModel {
     }
 
     private func edit(_ queue: Queue, _ change: (inout [Command]) -> Void) {
+        isShowingSolution = false
         switch queue {
         case .main: change(&program.main)
         case .routine: change(&program.routine)
@@ -197,6 +200,7 @@ final class GameModel {
     /// Loads the level's solution and plays it.
     func solve() {
         program = level.solution
+        isShowingSolution = true
         reset()
         isRunning = true
         advance()
