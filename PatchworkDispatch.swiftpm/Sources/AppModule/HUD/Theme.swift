@@ -27,6 +27,8 @@ enum Theme {
     static let stitchCard = Color(hex: 0xE8DCF0)
     static let stitchBorder = Color(hex: 0x9A82AD)
     static let leverCard = Color(hex: 0xCCE4D9)
+    static let ifCard = Color(hex: 0xF6DCC8)
+    static let ifBorder = Color(hex: 0xC48E6A)
 
     static let go = Color(hex: 0x356747)
     static let goBorder = Color(hex: 0x264D33)
