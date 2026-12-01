@@ -52,26 +52,28 @@ extension BoardScene {
                 }
             }
         }
-        addDrawbridge(across: canalX)
-        if let lever = level.lever { addLever(at: lever) }
+        addDrawbridge(at: Point(2, 2)) { $0.bridgeDown }
+        if let lever = level.lever { addLever(at: lever) { $0.bridgeDown } }
     }
 
     /// How fast the canal runs toward its sluice, in metres a second (x, z).
     static let canalFlow = SIMD2<Float>(0, 0.16)
 
-    /// The deck hinges on the west bank and swings down across the canal.
-    private func addDrawbridge(across canalX: Float) {
+    /// A drawbridge over the canal tile `point`, crossed east to west: the deck hinges on the west
+    /// bank and swings down across the water while `down` is true.
+    func addDrawbridge(at point: Point, down: @escaping (SimState) -> Bool) {
         let hinge = SCNNode()
-        hinge.simdPosition = SIMD3(canalX - 0.49, -0.04, worldZ(2))
+        hinge.simdPosition = SIMD3(worldX(point.x) - 0.49, -0.04, worldZ(point.z))
         scene.rootNode.addChildNode(hinge)
         addModel("canal-drawbridge-fit", at: .zero, in: hinge)
         followers.append { from, to, e in
-            hinge.simdEulerAngles.z = 1.38 * (1 - BoardScene.bridge(from, to, e))
+            hinge.simdEulerAngles.z = 1.38 * (1 - BoardScene.blend(down(from), down(to), e))
         }
     }
 
-    /// The lever on its plinth, and a lamp that turns from red to green as the bridge comes down.
-    private func addLever(at point: Point) {
+    /// The lever on its plinth at the back left of `point`, and a lamp that turns from red to green
+    /// as its bridge comes down (while `down` is true).
+    func addLever(at point: Point, down isDown: @escaping (SimState) -> Bool) {
         let (lx, lz) = (worldX(point.x), worldZ(point.z))
         addBox(color: 0x675D4A, size: SIMD3(0.32, 0.10, 0.31), at: SIMD3(lx - 0.23, 0.056, lz - 0.26))
         let handle = SCNNode()
@@ -93,15 +95,15 @@ extension BoardScene {
 
         let raised = UIColor(hex: 0xD5573D), lowered = UIColor(hex: 0x78C25F)
         followers.append { from, to, e in
-            let down = BoardScene.bridge(from, to, e)
+            let down = BoardScene.blend(isDown(from), isDown(to), e)
             handle.simdEulerAngles.z = -0.43 + 0.87 * down
             glass.diffuse.contents = raised.mix(lowered, CGFloat(down))
         }
     }
 
-    /// How far down the drawbridge is, 0 raised to 1 lowered, partway through a step.
-    private static func bridge(_ from: SimState, _ to: SimState, _ e: Float) -> Float {
-        let start: Float = from.bridgeDown ? 1 : 0, end: Float = to.bridgeDown ? 1 : 0
+    /// How far a switch has gone, 0 off to 1 on, partway through a step.
+    private static func blend(_ from: Bool, _ to: Bool, _ e: Float) -> Float {
+        let start: Float = from ? 1 : 0, end: Float = to ? 1 : 0
         return start + (end - start) * e
     }
 }
