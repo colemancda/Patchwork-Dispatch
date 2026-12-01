@@ -11,6 +11,9 @@ public enum Command: Hashable, Sendable {
     case endLoop
     /// Runs the Stitch routine's cards in place of this card.
     case stitch
+    /// Runs the cards up to the next `endIf` only when the bridge ahead of the courier is raised.
+    case ifBridgeUp
+    case endIf
 
     /// The repeat counts a Loop card can show; a new Loop card starts at the first.
     public static let loopTimes = 2...5
@@ -27,6 +30,8 @@ public enum Command: Hashable, Sendable {
         case .loop: "⟳"
         case .endLoop: "⟲"
         case .stitch: "❖"
+        case .ifBridgeUp: "?"
+        case .endIf: "⌟"
         }
     }
 
@@ -42,6 +47,8 @@ public enum Command: Hashable, Sendable {
         case .loop(let times): "Loop ×\(times)"
         case .endLoop: "End loop"
         case .stitch: "Stitch"
+        case .ifBridgeUp: "If bridge up"
+        case .endIf: "End if"
         }
     }
 
@@ -58,6 +65,10 @@ public enum Command: Hashable, Sendable {
         }
     }
 
+    public var isIfCard: Bool {
+        self == .ifBridgeUp || self == .endIf
+    }
+
     /// A Loop card with the next repeat count, wrapping from 5 back to 2; other cards are unchanged.
     public var withNextLoopCount: Command {
         guard case .loop(let times) = self else { return self }
@@ -69,7 +80,7 @@ public enum Command: Hashable, Sendable {
 
 extension Command: Codable, CustomStringConvertible {
     /// The command's name in the web build and in saves: move, left, right, pick, drop, lever,
-    /// loop2 … loop5, endloop, stitch.
+    /// loop2 … loop5, endloop, stitch, ifup, endif.
     public var key: String {
         switch self {
         case .move: "move"
@@ -81,6 +92,8 @@ extension Command: Codable, CustomStringConvertible {
         case .loop(let times): "loop\(times)"
         case .endLoop: "endloop"
         case .stitch: "stitch"
+        case .ifBridgeUp: "ifup"
+        case .endIf: "endif"
         }
     }
 
@@ -94,6 +107,8 @@ extension Command: Codable, CustomStringConvertible {
         case "lever": self = .useLever
         case "endloop": self = .endLoop
         case "stitch": self = .stitch
+        case "ifup": self = .ifBridgeUp
+        case "endif": self = .endIf
         default:
             guard key.hasPrefix("loop"), let times = Int(key.dropFirst(4)),
                   Command.loopTimes.contains(times) else { return nil }
