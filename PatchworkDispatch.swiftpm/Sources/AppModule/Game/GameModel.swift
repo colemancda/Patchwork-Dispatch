@@ -120,6 +120,7 @@ final class GameModel {
 
     func tapCard(_ queue: Queue, _ index: Int) {
         guard !isBusy else { return }
+        Sounds.shared.play(.tap)
         selection = isSelected(queue, index) ? nil : Selection(queue: queue, index: index)
         activeQueue = queue
     }
@@ -132,6 +133,7 @@ final class GameModel {
 
     func place(_ command: Command) {
         guard canPlace(command) else { return }
+        Sounds.shared.play(.place)
         if let selection {
             edit(selection.queue) { $0[selection.index] = command }
         } else {
@@ -158,6 +160,7 @@ final class GameModel {
 
     func removeSelected() {
         guard let selection else { return }
+        Sounds.shared.play(.remove)
         edit(selection.queue) { $0.remove(at: selection.index) }
         reset()
     }
@@ -208,6 +211,12 @@ final class GameModel {
 
     private func advance() {
         guard let before = run.advance() else { return }
+        // A program with a problem is blocked before it takes any step.
+        if let index = run.current {
+            Sounds.shared.play(run.steps[index].command, result: run.state.result)
+        } else {
+            Sounds.shared.play(.blocked)
+        }
         notice = nil
         elapsed = 0
         animation = Animation(from: before, duration: stepSeconds)
@@ -223,6 +232,8 @@ final class GameModel {
         if elapsed >= animation.duration {
             self.animation = nil
             if run.isFinished { isRunning = false }
+            // The fanfare waits for the courier to arrive.
+            if run.state.result == .won && animation.from.result != .won { Sounds.shared.play(.won) }
         }
     }
 }
