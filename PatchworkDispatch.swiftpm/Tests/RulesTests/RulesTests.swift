@@ -234,3 +234,77 @@ struct CommandTests {
         #expect(Command.loop(times: 4).paletteLabel == "Loop")
     }
 }
+
+@Suite("Windmill Bridges")
+struct MillTests {
+    let mill = Level.mill
+
+    @Test("The solution wins however the windmill sets the bridges")
+    func everyArrangement() {
+        #expect(Run.arrangements(of: mill).count == 8)
+        for raised in Run.arrangements(of: mill) {
+            var run = Run(level: mill, program: mill.solution, raised: raised)
+            run.finish()
+            #expect(run.state.result == .won, "fails with \(raised) raised")
+        }
+    }
+
+    @Test("A win that depends on the bridges does not count")
+    func lucky() {
+        // Pulling every lever works only when every bridge starts up.
+        let program = Program(main: .init(keys: "pick loop3 move move left lever move move right endloop drop"))
+        var lucky = Run(level: mill, program: program, raised: mill.bridges)
+        lucky.finish()
+        #expect(lucky.state.load == .delivered)
+        #expect(lucky.state.result == .blocked)
+        #expect(lucky.state.message == Run.luckyMessage)
+
+        var unlucky = Run(level: mill, program: program, raised: [])
+        unlucky.finish()
+        #expect(unlucky.state.result == .blocked)
+        #expect(unlucky.state.message == "The bridge is up. Use the lever to lower it.")
+    }
+
+    @Test("A lever raises its bridge again when it is down")
+    func leverToggles() {
+        var state = SimState(level: mill, raised: [])
+        state.position = Point(0, 2)
+        state.heading = Direction.east.rawValue
+        #expect(!mill.isBridgeUpAhead(in: state))
+        let raised = mill.execute(.useLever, in: state)
+        #expect(raised.raised == [Point(1, 2)])
+        #expect(mill.isBridgeUpAhead(in: raised))
+        #expect(mill.execute(.useLever, in: raised).raised.isEmpty)
+        state.position = Point(0, 1)
+        #expect(mill.execute(.useLever, in: state).message == "Stand on a lever tile to use it.")
+    }
+
+    @Test("An If card's cards run only while the bridge ahead is up")
+    func ifRuns() throws {
+        let program = Program(main: .init(keys: "pick move move left ifup lever endif move"))
+        let up = try program.steps(for: mill, from: SimState(level: mill, raised: [Point(1, 2)]))
+        #expect(up.map(\.command.key) == ["pick", "move", "move", "left", "lever", "move"])
+        #expect(up.map(\.card) == [0, 1, 2, 3, 5, 7])
+        let down = try program.steps(for: mill, from: SimState(level: mill, raised: []))
+        #expect(down.map(\.command.key) == ["pick", "move", "move", "left", "move"])
+    }
+
+    @Test("If problems", arguments: [
+        ("ifup move", "Every If needs an End if after it."),
+        ("endif", "End if needs an If card before it."),
+        ("ifup ifup endif endif", "An If cannot sit inside another If."),
+        ("loop2 ifup endloop endif", "Close the If with End if before End loop."),
+        ("ifup loop2 endif endloop", "Close the loop with End loop before End if."),
+    ])
+    func ifProblems(keys: String, message: String) {
+        #expect(Program(main: .init(keys: keys)).problem(for: mill) == message)
+    }
+
+    @Test("Ifs and loops nest in each other")
+    func nesting() {
+        #expect(Program(main: .init(keys: "loop2 ifup move endif endloop")).problem(for: mill) == nil)
+        #expect(Program(main: .init(keys: "ifup loop2 move endloop endif")).problem(for: mill) == nil)
+        #expect(Command(key: "ifup") == .ifBridgeUp)
+        #expect(Command.endIf.key == "endif")
+    }
+}
