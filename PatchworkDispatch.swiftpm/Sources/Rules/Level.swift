@@ -9,9 +9,11 @@
 /// - Crate Quay: `.` quay, `#` hedge, `~` water that a pushed crate fills.
 /// - Cascade Falls: terraces and stairs as on Stitch Terraces, `~` a stream that falls from terrace to
 ///   terrace, and `b` a footbridge over it, level with the tile to its west.
+/// - Windmill Bridges: `.` meadow, `#` hedge, `w` windmill, `~` canal, `b` drawbridge, `l` the lever
+///   that raises and lowers the drawbridge east of it.
 public struct Level: Identifiable, Sendable {
     public enum ID: String, CaseIterable, Codable, Sendable {
-        case garden, canal, meadow, terraces, crates, cascade
+        case garden, canal, meadow, terraces, crates, cascade, mill
     }
 
     public let id: ID
@@ -29,6 +31,9 @@ public struct Level: Identifiable, Sendable {
     public let lever: Point?
     /// Where the pushable crates start (Crate Quay).
     public let crates: [Point]
+    /// Each lever tile and the drawbridge it raises and lowers (Windmill Bridges). The windmill
+    /// raises a different set of them for each run.
+    public var bridgeLevers: [Point: Point] = [:]
     /// Tiles a hedge stands on (Stitch Terraces; other levels mark hedges in `rows`).
     public let hedges: Set<Point>
     /// Tiles dressed as a paved path rather than grass. Scenery only.
@@ -45,6 +50,14 @@ public struct Level: Identifiable, Sendable {
     public var width: Int { rows.first?.count ?? 0 }
     public var depth: Int { rows.count }
     public var hasRoutine: Bool { routineLimit != nil }
+
+    /// The drawbridges levers work, which a run can find raised or lowered.
+    public var bridges: Set<Point> { Set(bridgeLevers.values) }
+
+    /// Whether the tile ahead of the courier is a raised drawbridge: what an If card asks.
+    public func isBridgeUpAhead(in state: SimState) -> Bool {
+        state.raised.contains(state.position + state.facing)
+    }
 
     /// The tile character at `point`, or nil off the board.
     public func tile(at point: Point) -> Character? {
@@ -88,7 +101,7 @@ extension Level {
                 return Double(stair.low) * Level.terraceRise + Level.terraceRise / 2
             }
             return Double(terrace(at: point)) * Level.terraceRise
-        case .garden, .meadow, .crates:
+        case .garden, .meadow, .crates, .mill:
             return 0
         }
     }
@@ -130,7 +143,7 @@ extension Direction {
 extension Level {
     /// Why the courier cannot step from `from` to the neighbouring `to`, or nil when it can.
     /// Crate Quay's pushes are handled by the simulation, which can change the crates.
-    func moveProblem(from: Point, to: Point, bridgeDown: Bool) -> String? {
+    func moveProblem(from: Point, to: Point, bridgeDown: Bool, raised: Set<Point> = []) -> String? {
         switch id {
         case .garden, .meadow:
             switch tile(at: to) {
@@ -160,6 +173,15 @@ extension Level {
             }
             if abs(height(at: to) - height(at: from)) > 0.4 { return "Use the stairs to change height." }
             return nil
+        case .mill:
+            switch tile(at: to) {
+            case "#": return "A hedge blocks the way."
+            case "w": return "The windmill blocks the way."
+            case "~": return "The canal blocks the way. Cross on a bridge."
+            case "b" where raised.contains(to): return "The bridge is up. Use the lever to lower it."
+            case ".", "l", "b": return nil
+            default: return "That move would go off the board."
+            }
         case .crates:
             return nil
         }
