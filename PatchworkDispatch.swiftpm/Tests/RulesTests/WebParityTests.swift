@@ -77,7 +77,8 @@ struct WebParityTests {
     func coverage() {
         let cases = WebCase.all
         #expect(cases.count > 200)
-        for id in Level.ID.allCases {
+        // Cascade Falls was made for this app, so the web build has no trace of it.
+        for id in Level.ID.allCases where id != .cascade {
             #expect(cases.contains { $0.level == id && $0.result == "won" }, "no win on \(id)")
             #expect(cases.contains { $0.level == id && $0.result == "blocked" }, "no blocked run on \(id)")
         }
