@@ -1,6 +1,6 @@
 extension Level {
     /// Every level, in the order the game offers them.
-    public static let all: [Level] = [.garden, .canal, .meadow, .terraces, .crates]
+    public static let all: [Level] = [.garden, .canal, .meadow, .terraces, .crates, .cascade]
 
     public static func level(_ id: ID) -> Level {
         all.first { $0.id == id }!
@@ -117,6 +117,30 @@ extension Level {
         palette: basicPalette,
         limit: 26, routineLimit: nil,
         solution: Program(main: .init(keys: "move move left move pick move move left move left move move right move left move left move move move move move move drop"))
+    )
+
+    public static let cascade = Level(
+        id: .cascade,
+        name: "Cascade Falls",
+        title: "Over the falls",
+        goal: "Climb two flights of stairs and cross the footbridge over the falling stream to reach the top terrace.",
+        rows: board(
+            "222~222",
+            "222~222",
+            "111~1n1",
+            "111b111",
+            "0n0~000",
+            "000~000",
+            "000~000"
+        ),
+        start: Point(0, 6), facing: .north,
+        cell: Point(0, 5), socket: Point(5, 0),
+        lever: nil, crates: [],
+        hedges: points("2,6 6,6 6,4 0,2 2,1 4,0 6,1"),
+        path: points("0,6 0,5 1,5 1,4 1,3 2,3 4,3 5,3 5,2 5,1 5,0"),
+        palette: loopPalette,
+        limit: 20, routineLimit: nil,
+        solution: Program(main: .init(keys: "move pick right move left move move right move move move move left move move move drop"))
     )
 
     private static func board(_ rows: String...) -> [[Character]] {
