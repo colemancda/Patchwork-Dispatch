@@ -1,0 +1,17 @@
+{
+  "comment": "The models the game places, from the web build's public/assets.json. size is metres along measure (width = x, height = y, length = z). origin 'authored' keeps the file's own origin (the game places that point); 'base' moves the origin to the centre of the bottom face. texture is the longest edge kept in the USDZ.",
+  "models": [
+    { "name": "coral-courier",            "size": 0.88,       "measure": "height", "origin": "base",     "texture": 1024, "task": "b8182362-79be-5a47-942e-27081cd3a2f1", "use": "The courier. Artwork faces +z; the game turns it 180° so it walks toward local -z." },
+    { "name": "grass-tile-retry",         "size": 0.99,       "measure": "width",  "origin": "base",     "texture": 1024, "task": "1c95ce90-6012-550c-8a98-26f632c7c47e", "use": "Grass tile. The game stretches it to each cell's box and turns it in quarter turns." },
+    { "name": "path-tile",                "size": 0.97,       "measure": "width",  "origin": "base",     "texture": 1024, "task": "de45135b-838d-5a85-aeb3-3ce5a5554845", "use": "Path tile. Stretched to each cell's box like the grass tile." },
+    { "name": "garden-cliff-flush-fit",   "size": 5.77704614, "measure": "width",  "origin": "authored", "texture": 2048, "task": "3f62decb-9a6d-5d68-bcc2-6a440ca91f3a", "use": "Garden Workshop island. Origin is the centre of the 5×4 board's support top." },
+    { "name": "canal-cliff-flush-fit-v2", "size": 5.95682,    "measure": "width",  "origin": "authored", "texture": 2048, "task": "c810bcd5-29ce-5b86-af10-a587ff03bcd2", "use": "5×5 island for Canal Crossing and Windmill Steps; scaled 1.62× for the 8×8 levels." },
+    { "name": "canal-arch-fit",           "size": 0.992,      "measure": "width",  "origin": "authored", "texture": 1024, "task": "a110e533-6878-51b8-93cf-a4c9d6f98501", "use": "Sandstone arch on the canal's upper terrace, origin at the tile centre." },
+    { "name": "canal-drawbridge-fit",     "size": 1.343,      "measure": "width",  "origin": "authored", "texture": 1024, "task": "07d521a8-34f6-5cef-93ea-c44e1456bc81", "use": "Drawbridge deck, origin on the hinge; the game rotates it about z from 1.38 rad (raised) to 0." },
+    { "name": "meadow-hedge-fit",         "size": 0.9,        "measure": "width",  "origin": "authored", "texture": 1024, "task": "c1397a88-c92e-5232-a39f-d5831a5b8a8a", "use": "Hedge block filling one tile, origin at the tile's ground centre." },
+    { "name": "meadow-windmill-body",     "size": 0.8477,     "measure": "width",  "origin": "authored", "texture": 1024, "task": "04818e1b-5bc6-573f-b927-9f40eb5b0b95", "use": "Windmill without sails, origin at the tile's ground centre." },
+    { "name": "meadow-windmill-sails",    "size": 0.9758,     "measure": "width",  "origin": "authored", "texture": 1024, "task": "04818e1b-5bc6-573f-b927-9f40eb5b0b95", "use": "Sails, origin on the hub; the game places the hub at (0, 0.9029, 0.3207) from the windmill and spins it about z." },
+    { "name": "battery-cell-fit",         "size": 0.3285,     "measure": "width",  "origin": "authored", "texture": 1024, "task": "8d35a212-1720-53af-a8fc-531b37805e46", "use": "Amber power cell, origin at the base on the ground." },
+    { "name": "socket-tile-fit",          "size": 0.9902,     "measure": "width",  "origin": "authored", "texture": 1024, "task": "0a582b15-196f-54c7-bc91-3c24bf83203c", "use": "Teal socket tile; the game places its origin 0.256 below the tile surface." }
+  ]
+}
