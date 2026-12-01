@@ -44,12 +44,13 @@ struct GameView: View {
         }
         .background(Theme.sky.ignoresSafeArea())
         .foregroundStyle(Theme.ink)
-        // Keep the player's own cards, and note a win with them; the Solve button's cards are only shown.
+        // Keep the player's own cards; the Solve button's are only shown. Any win counts, the
+        // developers' Solve button's included, so it opens the next level.
         .onChange(of: game.program) {
             if !game.isShowingSolution { progress.save(game.program, for: game.level.id) }
         }
         .onChange(of: game.run.state.result) {
-            if game.run.state.result == .won && !game.isShowingSolution { progress.markSolved(game.level.id) }
+            if game.run.state.result == .won { progress.markSolved(game.level.id) }
         }
         #if DEBUG
         .task {
