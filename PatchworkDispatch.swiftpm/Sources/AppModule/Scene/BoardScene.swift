@@ -185,6 +185,7 @@ final class BoardScene {
         // The cliff's origin is the centre of the board's support top.
         addModel("garden-cliff-flush-fit", at: SIMD3(0, -0.14, 0))
         buildMeadowGround()
+        addGardenWaterfall()
     }
 
     /// Garden Workshop's and Windmill Steps' ground: turf and path tiles at one height. A `#` tile is
@@ -384,12 +385,17 @@ final class BoardScene {
         }
         let indices: [Int32] = [0, 2, 1, 1, 2, 3, 2, 4, 3, 3, 4, 5, 4, 6, 5, 5, 6, 7]
         let normals = Array(repeating: SCNVector3(0, 1, 0), count: points.count)
-        let geometry = SCNGeometry(sources: [SCNGeometrySource(vertices: points), SCNGeometrySource(normals: normals)],
+        // The water shader lays its own coordinates; these only give the surface somewhere to put them.
+        let uvs = points.map { CGPoint(x: CGFloat($0.x), y: CGFloat($0.z)) }
+        let geometry = SCNGeometry(sources: [SCNGeometrySource(vertices: points), SCNGeometrySource(normals: normals),
+                                             SCNGeometrySource(textureCoordinates: uvs)],
                                    elements: [SCNGeometryElement(indices: indices, primitiveType: .triangles)])
-        let water = material(BoardScene.water, roughness: 0.4)
+        // It quickens as it narrows toward the lip.
+        let water = waterMaterial(BoardScene.water, flow: SIMD2(0, 0.42)).copy() as! SCNMaterial
         water.isDoubleSided = true
         geometry.materials = [water]
         scene.rootNode.addChildNode(SCNNode(geometry: geometry))
+        addSluiceFall()
     }
 
     static let water: UInt32 = 0x399EB5
