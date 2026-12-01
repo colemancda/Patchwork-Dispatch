@@ -5,8 +5,13 @@ import SwiftUI
 struct BoardView: UIViewRepresentable {
     let game: GameModel
     let board: BoardScene
+    /// The view's size, from its container: the SCNView's own bounds are still zero on the first
+    /// update, which would frame the board for the wrong size.
+    let size: CGSize
     /// The rectangle, in this view's coordinates, the board should fill.
     let frame: CGRect
+    /// A phone held upright, which frames the 8×8 boards tighter.
+    var uprightPhone = false
 
     func makeCoordinator() -> Coordinator {
         Coordinator(game: game, board: board)
@@ -19,14 +24,25 @@ struct BoardView: UIViewRepresentable {
         view.backgroundColor = BoardScene.sky
         view.antialiasingMode = .multisampling4X
         view.isPlaying = true
+        // Pinch zooms and a two-finger twist turns the board; a double tap puts the view back.
+        // There is deliberately no panning or one-finger dragging.
         view.allowsCameraControl = false
+        let pinch = UIPinchGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.pinched(_:)))
+        let twist = UIRotationGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.twisted(_:)))
+        let reset = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.doubleTapped(_:)))
+        reset.numberOfTapsRequired = 2
+        for recognizer in [pinch, twist, reset] as [UIGestureRecognizer] {
+            recognizer.delegate = context.coordinator
+            view.addGestureRecognizer(recognizer)
+        }
         context.coordinator.start()
         return view
     }
 
     func updateUIView(_ view: SCNView, context: Context) {
         context.coordinator.game = game
-        board.frame(viewSize: view.bounds.size == .zero ? frame.size : view.bounds.size, board: frame)
+        board.frame(viewSize: size, board: frame,
+                    uprightPhone: uprightPhone)
     }
 
     func sizeThatFits(_ proposal: ProposedViewSize, uiView: SCNView, context: Context) -> CGSize? {
@@ -38,7 +54,7 @@ struct BoardView: UIViewRepresentable {
     }
 
     @MainActor
-    final class Coordinator: NSObject {
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
         var game: GameModel
         let board: BoardScene
         private var link: CADisplayLink?
@@ -55,6 +71,33 @@ struct BoardView: UIViewRepresentable {
             self.link = link
         }
 
+        private var startZoom = 1.0
+        private var startTurn: Float = 0
+
+        @objc func pinched(_ pinch: UIPinchGestureRecognizer) {
+            if pinch.state == .began { startZoom = board.zoom }
+            board.look(zoom: startZoom * pinch.scale, turn: board.turn)
+        }
+
+        @objc func twisted(_ twist: UIRotationGestureRecognizer) {
+            if twist.state == .began { startTurn = board.turn }
+            // Twisting clockwise turns the board clockwise, so the camera circles the other way.
+            board.look(zoom: board.zoom, turn: startTurn + Float(twist.rotation))
+        }
+
+        @objc func doubleTapped(_ tap: UITapGestureRecognizer) {
+            SCNTransaction.begin()
+            SCNTransaction.animationDuration = 0.3
+            board.look(zoom: 1, turn: 0)
+            SCNTransaction.commit()
+        }
+
+        // Pinch and twist together, as in Maps.
+        nonisolated func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
+                                           shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
+            true
+        }
+
         func stop() {
             link?.invalidate()
             link = nil
@@ -66,6 +109,7 @@ struct BoardView: UIViewRepresentable {
             let seconds = min(last.map { now - $0 } ?? 0, 0.1)
             last = now
             game.tick(seconds)
+            board.spin(by: seconds)
             let shown = game.displayed
             board.show(from: shown.from, to: shown.to, progress: shown.progress)
         }
