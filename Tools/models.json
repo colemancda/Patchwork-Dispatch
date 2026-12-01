@@ -1,7 +1,6 @@
 {
   "comment": "The models the game places, from the web build's public/assets.json. size is metres along measure (width = x, height = y, length = z). origin 'authored' keeps the file's own origin (the game places that point); 'base' moves the origin to the centre of the bottom face. texture is the longest edge kept in the USDZ.",
   "models": [
-    { "name": "coral-courier",            "size": 0.88,       "measure": "height", "origin": "base",     "texture": 1024, "task": "b8182362-79be-5a47-942e-27081cd3a2f1", "use": "The courier. Artwork faces +z; the game turns it 180° so it walks toward local -z." },
     { "name": "grass-tile-retry",         "size": 0.99,       "measure": "width",  "origin": "base",     "texture": 1024, "task": "1c95ce90-6012-550c-8a98-26f632c7c47e", "use": "Grass tile. The game stretches it to each cell's box and turns it in quarter turns." },
     { "name": "path-tile",                "size": 0.97,       "measure": "width",  "origin": "base",     "texture": 1024, "task": "de45135b-838d-5a85-aeb3-3ce5a5554845", "use": "Path tile. Stretched to each cell's box like the grass tile." },
     { "name": "garden-cliff-flush-fit",   "size": 5.77704614, "measure": "width",  "origin": "authored", "texture": 2048, "task": "3f62decb-9a6d-5d68-bcc2-6a440ca91f3a", "use": "Garden Workshop island. Origin is the centre of the 5×4 board's support top." },
