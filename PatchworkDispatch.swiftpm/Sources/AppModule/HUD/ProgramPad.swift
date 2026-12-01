@@ -47,7 +47,13 @@ struct ProgramPad: View {
     // MARK: Queues
 
     @ViewBuilder private var queues: some View {
-        if game.level.hasRoutine {
+        if game.level.hasRoutine && compact {
+            // Side by side, to leave the palette and playback room on a phone.
+            HStack(spacing: 5) {
+                QueueBox(game: game, queue: .main, showsTab: true)
+                QueueBox(game: game, queue: .routine, showsTab: true)
+            }
+        } else if game.level.hasRoutine {
             VStack(spacing: 6) {
                 QueueBox(game: game, queue: .main, showsTab: true)
                 QueueBox(game: game, queue: .routine, showsTab: true)
