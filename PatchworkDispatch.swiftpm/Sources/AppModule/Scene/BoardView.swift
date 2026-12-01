@@ -75,21 +75,26 @@ struct BoardView: UIViewRepresentable {
         private var startTurn: Float = 0
 
         @objc func pinched(_ pinch: UIPinchGestureRecognizer) {
-            if pinch.state == .began { startZoom = board.zoom }
+            if pinch.state == .began { board.holdView(); startZoom = board.zoom }
             board.look(zoom: startZoom * pinch.scale, turn: board.turn)
         }
 
         @objc func twisted(_ twist: UIRotationGestureRecognizer) {
-            if twist.state == .began { startTurn = board.turn }
+            if twist.state == .began { board.holdView(); startTurn = board.turn }
             // Twisting clockwise turns the board clockwise, so the camera circles the other way.
-            board.look(zoom: board.zoom, turn: startTurn + Float(twist.rotation))
+            // The board follows the fingers, then settles on a quarter turn when they let go.
+            switch twist.state {
+            case .ended, .cancelled, .failed:
+                board.settleTurn(from: startTurn, by: Float(twist.rotation))
+            default:
+                board.look(zoom: board.zoom, turn: startTurn + Float(twist.rotation))
+            }
         }
 
         @objc func doubleTapped(_ tap: UITapGestureRecognizer) {
-            SCNTransaction.begin()
-            SCNTransaction.animationDuration = 0.3
-            board.look(zoom: 1, turn: 0)
-            SCNTransaction.commit()
+            // Back to the fitted view, by the shorter way round.
+            let lap = 2 * Float.pi
+            board.ease(zoom: 1, turn: (board.turn / lap).rounded() * lap)
         }
 
         // Pinch and twist together, as in Maps.
