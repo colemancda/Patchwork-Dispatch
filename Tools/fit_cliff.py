@@ -1,7 +1,8 @@
 """Fits a Meshy floating-island cliff to a square board, the way the web build's "-fit" cliffs are:
 the flat top plateau turned square to the axes, centred on the origin, stretched to span the board
 (one metre a tile) a hair inside its edges, with its top just below y = 0, where the game lays its
-tiles. --depth squashes or stretches it to a height.
+tiles. It is fitted twice: first by the plateau, then by the walls just below it, which is where
+the tiles' edges show. --depth squashes or stretches it to a height.
 
 Run with Blender 4.2 or later:
 
@@ -38,6 +39,8 @@ def parse_args():
     parser.add_argument("--depth", type=float, default=None,
                         help="the island's height from its top to its lowest point, in metres; by default it keeps its proportions")
     parser.add_argument("--faces", type=int, default=None, help="decimate to about this many triangles")
+    parser.add_argument("--wall", type=float, default=0.995,
+                        help="where the walls just below the top should stand, as a fraction of the board's half width")
     return parser.parse_args(argv)
 
 
@@ -96,6 +99,28 @@ def main():
     for o in meshes:
         o.select_set(True)
     bpy.context.view_layer.objects.active = meshes[0]
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+
+    # The plateau's edge can be ragged (grass fringe, a rock on top), so fit again by the walls: the
+    # rock 0.1 to 0.5 m below the top, near the middle of each side, where the tiles' edges must meet.
+    fitted = vertices(meshes)
+    below = fitted[(fitted[:, 2] < args.top - 0.1) & (fitted[:, 2] > args.top - 0.5)]
+    middle = args.tiles * 0.3
+    walls = {}
+    for axis, other in ((0, 1), (1, 0)):
+        near = below[np.abs(below[:, other]) < middle][:, axis]
+        walls[axis] = (np.percentile(-near, 90), np.percentile(near, 90))  # (low side, high side) distances
+    half = args.tiles / 2 * args.wall
+    sx = 2 * half / (walls[0][0] + walls[0][1])
+    sy = 2 * half / (walls[1][0] + walls[1][1])
+    cx = (walls[0][1] - walls[0][0]) / 2
+    cy = (walls[1][1] - walls[1][0]) / 2
+    correction = (Matrix.Translation((0, 0, args.top)) @ Matrix.Diagonal((sx, sy, 1, 1))
+                  @ Matrix.Translation((-cx, -cy, -args.top)))
+    print(f"WALLS x -{walls[0][0]:.3f} +{walls[0][1]:.3f} y -{walls[1][0]:.3f} +{walls[1][1]:.3f} "
+          f"-> scale {sx:.4f} {sy:.4f}", flush=True)
+    for o in meshes:
+        o.matrix_world = correction @ o.matrix_world
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
 
     before = sum(len(o.data.polygons) for o in meshes)
