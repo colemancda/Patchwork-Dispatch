@@ -1,6 +1,6 @@
 extension Level {
     /// Every level, in the order the game offers them.
-    public static let all: [Level] = [.garden, .canal, .meadow, .terraces, .crates, .cascade, .mill]
+    public static let all: [Level] = [.garden, .canal, .meadow, .terraces, .crates, .cascade, .mill, .maze]
 
     public static func level(_ id: ID) -> Level {
         all.first { $0.id == id }!
@@ -168,6 +168,38 @@ extension Level {
         )
         level.bridgeLevers = [Point(0, 2): Point(1, 2), Point(2, 4): Point(3, 4), Point(4, 6): Point(5, 6)]
         return level
+    }()
+
+    public static let maze: Level = {
+        // A path spiralling in from the front left corner, each turn to the right, every straight
+        // two tiles shorter than the pair before; hedges everywhere else, and a windmill inside.
+        var path: [Point] = [Point(0, 9)]
+        var heading = Direction.north
+        for length in [9, 9, 9, 7, 7, 5, 5, 3, 3, 1] {
+            for _ in 0..<length { path.append(path.last! + heading) }
+            heading = heading.right
+        }
+        let walk = Set(path)
+        let rows: [[Character]] = (0..<10).map { z in
+            (0..<10).map { x in
+                let point = Point(x, z)
+                return walk.contains(point) ? "." : point == Point(6, 6) ? "w" : "#"
+            }
+        }
+        return Level(
+            id: .maze,
+            name: "Hedge Maze",
+            title: "While the path is clear",
+            goal: "Follow the spiral to the socket. Keep moving while the path is clear, then turn.",
+            rows: rows,
+            start: Point(0, 9), facing: .north,
+            cell: Point(0, 9), socket: path.last!,
+            lever: nil, crates: [], hedges: [],
+            path: walk,
+            palette: loopPalette + [.whileClear, .endWhile],
+            limit: 12, routineLimit: nil,
+            solution: Program(main: .init(keys: "pick loop5 while move endwhile right while move endwhile right endloop drop"))
+        )
     }()
 
     private static func board(_ rows: String...) -> [[Character]] {
