@@ -15,6 +15,8 @@ extension Command {
         case .loop: "repeat"
         case .endLoop: "arrow.uturn.backward"
         case .stitch: "square.stack.3d.up"
+        case .ifBridgeUp: "questionmark.diamond"
+        case .endIf: "arrow.turn.down.right"
         }
     }
 }
