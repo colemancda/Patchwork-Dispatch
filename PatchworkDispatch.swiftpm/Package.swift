@@ -46,7 +46,9 @@ let package = Package(
             path: "Sources/AppModule",
             resources: [
                 .copy("Resources/Models"),
-                .copy("Resources/Sounds")
+                .copy("Resources/Sounds"),
+                // The credits, on the app's page in the Settings app.
+                .copy("Settings.bundle")
             ]
         ),
         .testTarget(
