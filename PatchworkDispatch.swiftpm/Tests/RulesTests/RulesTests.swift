@@ -1,0 +1,218 @@
+import Testing
+@testable import Rules
+
+@Suite("Levels")
+struct LevelTests {
+    @Test("Each level's solution delivers the cell", arguments: Level.all)
+    func solutionWins(_ level: Level) throws {
+        var run = Run(level: level, program: level.solution)
+        #expect(run.problem == nil)
+        run.finish()
+        #expect(run.state.result == .won)
+        #expect(run.state.message == "Delivery complete!")
+        #expect(run.state.load == .delivered)
+        #expect(run.state.position == level.socket)
+    }
+
+    @Test("Each solution fits the level's queues", arguments: Level.all)
+    func solutionFits(_ level: Level) {
+        #expect(level.solution.main.count <= level.limit)
+        #expect(level.solution.routine.count <= (level.routineLimit ?? 0))
+        let offered = Set(level.palette.map(\.paletteLabel))
+        for command in level.solution.main + level.solution.routine {
+            #expect(offered.contains(command.paletteLabel), "\(command) is not in \(level.name)'s palette")
+        }
+    }
+
+    @Test("Boards are rectangular", arguments: Level.all)
+    func rectangular(_ level: Level) {
+        #expect(level.rows.allSatisfy { $0.count == level.width })
+    }
+
+    @Test("Heights follow the terrain")
+    func heights() {
+        #expect(Level.canal.height(at: Point(0, 0)) == 1.1)
+        #expect(Level.canal.height(at: Point(4, 1)) == 0.55)
+        #expect(Level.canal.height(at: Point(0, 4)) == 0)
+        let terraces = Level.terraces
+        #expect(terraces.height(at: Point(7, 7)) == 0)
+        #expect(terraces.height(at: Point(1, 1)) == 3 * Level.terraceRise)
+        #expect(terraces.stair(at: Point(5, 5)) == Level.Stair(rises: .north, low: 0))
+        #expect(terraces.height(at: Point(5, 5)) == Level.terraceRise / 2)
+        #expect(terraces.stair(at: Point(3, 5)) == Level.Stair(rises: .west, low: 1))
+        #expect(terraces.stair(at: Point(1, 3)) == Level.Stair(rises: .north, low: 2))
+        #expect(Level.garden.height(at: Point(1, 1)) == 0)
+    }
+}
+
+@Suite("Programs")
+struct ProgramTests {
+    @Test("Loop problems", arguments: [
+        ("loop2 move", "Every Loop needs an End loop after it."),
+        ("endloop move", "End loop needs a Loop card before it."),
+        ("loop2 loop3 move endloop endloop", "Loops cannot sit inside other loops yet."),
+    ])
+    func loopProblems(keys: String, message: String) {
+        let program = Program(main: .init(keys: keys))
+        #expect(program.problem(for: .meadow) == message)
+        #expect(throws: ProgramProblem(message: message)) { try program.steps(for: .meadow) }
+    }
+
+    @Test("Stitch problems")
+    func stitchProblems() {
+        let terraces = Level.terraces
+        #expect(Program(main: [.stitch]).problem(for: terraces) == "Add cards to the Stitch routine first.")
+        #expect(Program(main: [.stitch], routine: [.stitch]).problem(for: terraces) == "A Stitch routine cannot call itself.")
+        #expect(Program(main: [.move], routine: [.endLoop]).problem(for: terraces)
+            == "Stitch routine: End loop needs a Loop card before it.")
+        // Levels without a routine ignore it.
+        #expect(Program(main: [.move], routine: [.endLoop]).problem(for: .garden) == nil)
+    }
+
+    @Test("A problem blocks on the first step")
+    func problemBlocks() {
+        var run = Run(level: .meadow, program: Program(main: [.loop(times: 2), .move]))
+        #expect(!run.isFinished)
+        #expect(run.advance() != nil)
+        #expect(run.state.result == .blocked)
+        #expect(run.state.message == "Every Loop needs an End loop after it.")
+        #expect(run.isFinished)
+        #expect(run.advance() == nil)
+    }
+
+    @Test("Loops repeat their cards and keep each step's card")
+    func unrolls() throws {
+        let program = Program(main: .init(keys: "move loop3 left move endloop drop"))
+        let steps = try program.steps(for: .meadow)
+        #expect(steps.map(\.command.key) == "move left move left move left move drop".split(separator: " ").map(String.init))
+        #expect(steps.map(\.card) == [0, 2, 3, 2, 3, 2, 3, 5])
+        #expect(steps.allSatisfy { $0.routineCard == nil })
+    }
+
+    @Test("Stitch cards run the routine, loops included")
+    func stitches() throws {
+        let program = Program(main: [.move, .stitch, .drop], routine: .init(keys: "loop2 left endloop move"))
+        let steps = try program.steps(for: .terraces)
+        #expect(steps.map(\.command) == [.move, .turnLeft, .turnLeft, .move, .drop])
+        #expect(steps.map(\.card) == [0, 1, 1, 1, 2])
+        #expect(steps.map(\.routineCard) == [nil, 1, 1, 3, nil])
+    }
+
+    @Test("A Stitch card on a level without a routine is unknown")
+    func unknownStitch() {
+        var run = Run(level: .garden, program: Program(main: [.stitch]))
+        run.advance()
+        #expect(run.state.result == .blocked)
+        #expect(run.state.message == "Unknown command.")
+    }
+
+    @Test("An empty program is already finished")
+    func empty() {
+        var run = Run(level: .garden, program: Program())
+        #expect(run.isFinished)
+        #expect(run.advance() == nil)
+        #expect(run.state.message == "Tap a command to add it.")
+    }
+
+    @Test("Running out of cards says so")
+    func ended() {
+        var run = Run(level: .garden, program: Program(main: [.move]))
+        run.finish()
+        #expect(run.state.result == .ready)
+        #expect(run.state.message == Run.endedMessage)
+        #expect(run.isFinished)
+    }
+
+    @Test("Advance returns the state before the step")
+    func advanceReturnsBefore() {
+        var run = Run(level: .garden, program: Program(main: [.move, .turnLeft]))
+        let before = run.advance()
+        #expect(before?.position == Point(0, 2))
+        #expect(run.state.position == Point(1, 2))
+        #expect(run.current == 0)
+        #expect(run.highlighted?.card == 0)
+        run.advance()
+        #expect(run.state.heading == 0)
+        #expect(run.state.facing == .north)
+    }
+}
+
+@Suite("Moves the web trace never reaches")
+struct EdgeMoveTests {
+    @Test("The windmill blocks")
+    func windmill() {
+        var state = SimState(level: .meadow)
+        state.position = Point(1, 0)
+        state.heading = Direction.west.rawValue
+        let next = Level.meadow.execute(.move, in: state)
+        #expect(next.result == .blocked)
+        #expect(next.message == "The windmill blocks the way.")
+        #expect(next.position == Point(1, 0))
+    }
+
+    @Test("A crate cannot be pushed into another")
+    func crateIntoCrate() {
+        var state = SimState(level: .crates)
+        state.position = Point(0, 6)
+        state.heading = Direction.east.rawValue
+        state = Level.crates.execute(.move, in: state)
+        #expect(state.result == .ready)
+        #expect(state.crates == [Point(3, 6), Point(2, 6)])
+        state = Level.crates.execute(.move, in: state)
+        #expect(state.result == .blocked)
+        #expect(state.message == "Another crate stops it.")
+        #expect(state.position == Point(1, 6))
+        #expect(state.crates == [Point(3, 6), Point(2, 6)])
+    }
+
+    @Test("A crate cannot be pushed onto the cell")
+    func crateOntoCell() {
+        var state = SimState(level: .crates)
+        state.position = Point(2, 7)
+        state.heading = Direction.north.rawValue
+        state.crates = [Point(2, 6), Point(1, 6)]
+        let next = Level.crates.execute(.move, in: state)
+        #expect(next.result == .blocked)
+        #expect(next.message == "Keep the crate off the cell and the socket.")
+    }
+
+    @Test("A crate cannot be pushed onto the socket")
+    func crateOntoSocket() {
+        var state = SimState(level: .crates)
+        state.position = Point(1, 1)
+        state.heading = Direction.east.rawValue
+        state.crates = [Point(2, 1), Point(1, 6)]
+        let next = Level.crates.execute(.move, in: state)
+        #expect(next.result == .blocked)
+        #expect(next.message == "Keep the crate off the cell and the socket.")
+        #expect(next.crates == [Point(2, 1), Point(1, 6)])
+    }
+}
+
+extension Level: CustomTestStringConvertible {
+    public var testDescription: String { name }
+}
+
+@Suite("Commands")
+struct CommandTests {
+    @Test("Keys round-trip")
+    func keys() {
+        let all: [Command] = [.move, .turnLeft, .turnRight, .pickUp, .drop, .useLever, .endLoop, .stitch]
+            + Command.loopTimes.map { .loop(times: $0) }
+        for command in all {
+            #expect(Command(key: command.key) == command)
+        }
+        #expect(Command(key: "loop1") == nil)
+        #expect(Command(key: "loop6") == nil)
+        #expect(Command(key: "jump") == nil)
+    }
+
+    @Test("Loop counts cycle from 2 to 5")
+    func loopCounts() {
+        #expect(Command.loop(times: 2).withNextLoopCount == .loop(times: 3))
+        #expect(Command.loop(times: 5).withNextLoopCount == .loop(times: 2))
+        #expect(Command.move.withNextLoopCount == .move)
+        #expect(Command.loop(times: 4).label == "Loop ×4")
+        #expect(Command.loop(times: 4).paletteLabel == "Loop")
+    }
+}
