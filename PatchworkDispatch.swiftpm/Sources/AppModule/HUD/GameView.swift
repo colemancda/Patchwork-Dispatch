@@ -51,10 +51,12 @@ struct GameView: View {
         .onChange(of: game.run.state.result) {
             if game.run.state.result == .won && !game.isShowingSolution { progress.markSolved(game.level.id) }
         }
+        #if DEBUG
         .task {
             // For checking playback without touch: launch with -PDSolve to play the solution.
             if ProcessInfo.processInfo.arguments.contains("-PDSolve") { game.solve() }
         }
+        #endif
     }
 
     private func stage(compact: Bool, uprightPhone: Bool = false) -> some View {
@@ -117,7 +119,19 @@ struct MissionHeader: View {
         let index = all.firstIndex { $0.id == level.id } ?? 0
         return HStack(spacing: 12) {
             if index > 0 { link(all[index - 1], "← \(all[index - 1].name)") }
-            if index < all.count - 1 { link(all[index + 1], "\(all[index + 1].name) →") }
+            if index < all.count - 1 {
+                // The next level opens once this one is solved.
+                if solved.contains(level.id) {
+                    link(all[index + 1], "\(all[index + 1].name) →")
+                } else {
+                    Label(all[index + 1].name, systemImage: "lock.fill")
+                        .labelStyle(TrailingIcon())
+                        .font(Theme.font(12, .heavy))
+                        .foregroundStyle(Theme.mutedInk.opacity(0.75))
+                        .frame(minHeight: compact ? 32 : 44)
+                        .accessibilityLabel("\(all[index + 1].name), locked until you solve this level")
+                }
+            }
         }
     }
 
@@ -128,5 +142,15 @@ struct MissionHeader: View {
             .frame(minHeight: compact ? 32 : 44)
             .contentShape(Rectangle())
             .accessibilityLabel("Open \(other.name)\(solved.contains(other.id) ? ", solved" : "")")
+    }
+}
+
+/// A label with its icon after the title.
+private struct TrailingIcon: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 4) {
+            configuration.title
+            configuration.icon.imageScale(.small)
+        }
     }
 }
