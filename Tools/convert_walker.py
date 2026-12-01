@@ -1,6 +1,6 @@
 """Converts the courier's rigged walking model from Meshy (a GLB with a skeleton and one walk cycle)
 into a Y-up USDZ with the skeleton and animation, at the courier's game height with its feet's
-centre on the origin, like coral-courier.usdz.
+centre on the origin.
 
 Run with Blender's own Python:
 
@@ -21,7 +21,7 @@ import bpy
 from mathutils import Matrix, Vector
 
 HERE = Path(__file__).resolve().parent
-HEIGHT = 0.88  # The courier's height in metres, as in models.json.
+HEIGHT = 0.88  # The courier's height in metres, from the web build's assets.json.
 TEXTURE = 1024
 
 
