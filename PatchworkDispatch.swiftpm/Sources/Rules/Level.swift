@@ -1,0 +1,150 @@
+/// One puzzle: its board, where the courier, power cell and socket start, and which cards it offers.
+///
+/// Boards are rows of tile characters, row 0 at the back. What a character means depends on the level:
+/// - Garden Workshop and Windmill Steps: `.` open, `#` raised tile or hedge, `w` windmill, `~` stream.
+/// - Canal Crossing: `.` low bank, `u` upper terrace, `a` arch, `s` stairs, `l` lever, `b` drawbridge,
+///   `~` canal.
+/// - Stitch Terraces: a digit is a terrace's level (0 to 3); `n`, `e`, `s`, `w` are stairs rising
+///   toward that side.
+/// - Crate Quay: `.` quay, `#` hedge, `~` water that a pushed crate fills.
+public struct Level: Identifiable, Sendable {
+    public enum ID: String, CaseIterable, Codable, Sendable {
+        case garden, canal, meadow, terraces, crates
+    }
+
+    public let id: ID
+    public let name: String
+    public let title: String
+    public let goal: String
+    public let rows: [[Character]]
+    public let start: Point
+    public let facing: Direction
+    /// Where the power cell waits.
+    public let cell: Point
+    /// Where the cell must be dropped.
+    public let socket: Point
+    /// The tile to stand on to lower the drawbridge (Canal Crossing).
+    public let lever: Point?
+    /// Where the pushable crates start (Crate Quay).
+    public let crates: [Point]
+    /// Tiles a hedge stands on (Stitch Terraces; other levels mark hedges in `rows`).
+    public let hedges: Set<Point>
+    /// Tiles dressed as a paved path rather than grass. Scenery only.
+    public let path: Set<Point>
+    /// The cards the palette offers, in order.
+    public let palette: [Command]
+    /// How many cards the main queue holds.
+    public let limit: Int
+    /// How many cards the Stitch routine holds, for a level that has one.
+    public let routineLimit: Int?
+    /// A program that wins, for the Solve button.
+    public let solution: Program
+
+    public var width: Int { rows.first?.count ?? 0 }
+    public var depth: Int { rows.count }
+    public var hasRoutine: Bool { routineLimit != nil }
+
+    /// The tile character at `point`, or nil off the board.
+    public func tile(at point: Point) -> Character? {
+        guard rows.indices.contains(point.z), rows[point.z].indices.contains(point.x) else { return nil }
+        return rows[point.z][point.x]
+    }
+}
+
+// MARK: - Heights
+
+extension Level {
+    /// How far each Stitch Terraces level rises above the one below.
+    public static let terraceRise = 0.65
+
+    /// A flight of stairs on Stitch Terraces.
+    public struct Stair: Hashable, Sendable {
+        /// The side the stairs rise toward.
+        public let rises: Direction
+        /// The terrace level at the stairs' foot.
+        public let low: Int
+    }
+
+    /// The stairs at `point`, on Stitch Terraces.
+    public func stair(at point: Point) -> Stair? {
+        guard id == .terraces, let token = tile(at: point), let rises = Direction(stairToken: token) else { return nil }
+        let low = tile(at: point - rises).flatMap { Int(String($0)) } ?? 0
+        return Stair(rises: rises, low: low)
+    }
+
+    /// The height of a tile's walking surface above the lowest tiles.
+    public func height(at point: Point) -> Double {
+        switch id {
+        case .canal:
+            return Level.canalHeight(tile(at: point))
+        case .terraces:
+            guard let token = tile(at: point) else { return 0 }
+            if let stair = stair(at: point) {
+                return Double(stair.low) * Level.terraceRise + Level.terraceRise / 2
+            }
+            return Double(Int(String(token)) ?? 0) * Level.terraceRise
+        case .garden, .meadow, .crates:
+            return 0
+        }
+    }
+
+    static func canalHeight(_ token: Character?) -> Double {
+        switch token {
+        case "u", "a": 1.1
+        case "s": 0.55
+        default: 0
+        }
+    }
+}
+
+extension Direction {
+    init?(stairToken: Character) {
+        switch stairToken {
+        case "n": self = .north
+        case "e": self = .east
+        case "s": self = .south
+        case "w": self = .west
+        default: return nil
+        }
+    }
+}
+
+// MARK: - Movement
+
+extension Level {
+    /// Why the courier cannot step from `from` to the neighbouring `to`, or nil when it can.
+    /// Crate Quay's pushes are handled by the simulation, which can change the crates.
+    func moveProblem(from: Point, to: Point, bridgeDown: Bool) -> String? {
+        switch id {
+        case .garden, .meadow:
+            switch tile(at: to) {
+            case "#": return id == .meadow ? "A hedge blocks the way." : "A raised tile blocks the way."
+            case "w": return "The windmill blocks the way."
+            case "~": return "The stream blocks the way."
+            case ".": return nil
+            default: return "That move would go off the board."
+            }
+        case .canal:
+            guard let target = tile(at: to) else { return "That move would go off the board." }
+            let here = tile(at: from)
+            if target == "~" { return "The canal blocks the way." }
+            if target == "b" && !bridgeDown { return "The drawbridge is raised. Use the lever first." }
+            if (target == "s" || here == "s") && to.x != from.x { return "Approach the stairs from their ends." }
+            if abs(Level.canalHeight(target) - Level.canalHeight(here)) > 0.56 { return "Use the stairs to change height." }
+            return nil
+        case .terraces:
+            guard tile(at: to) != nil else { return "That move would go off the board." }
+            if hedges.contains(to) { return "A hedge blocks the way." }
+            let dx = to.x - from.x, dz = to.z - from.z
+            for point in [to, from] {
+                if let stair = stair(at: point), dx * stair.rises.dz != 0 || dz * stair.rises.dx != 0 {
+                    return "Approach the stairs from their ends."
+                }
+            }
+            if abs(height(at: to) - height(at: from)) > 0.4 { return "Use the stairs to change height." }
+            return nil
+        case .crates:
+            return nil
+        }
+    }
+}
