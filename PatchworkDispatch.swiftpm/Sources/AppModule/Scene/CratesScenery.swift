@@ -7,11 +7,14 @@ extension BoardScene {
     func buildCrates() {
         let cliff = addModel("canal-cliff-flush-fit-v2", at: .zero)
         cliff.simdScale = SIMD3(repeating: 1.62)
+        addSluiceFall(scale: 1.62)
 
-        let water = material(0x3AA3BB, roughness: 0.35)
+        // Still water: it ripples, but goes nowhere.
+        let water = waterMaterial(0x3AA3BB)
         let bedrock = painted(PaintedTextures.wall, key: "rock", roughness: 0.92)
         let wood = painted(PaintedTextures.crate, key: "crate", roughness: 0.85)
         var planks: [Point: SCNNode] = [:]
+        var glints: [Point: SCNNode] = [:]
         for z in 0..<level.depth {
             for x in 0..<level.width {
                 let point = Point(x, z)
@@ -20,6 +23,7 @@ extension BoardScene {
                 if tile == "~" {
                     // Sunken water below the quay's edge, with rock beneath it.
                     addBox(materials: [water], size: SIMD3(0.99, 0.1, 0.99), at: SIMD3(px, -0.12, pz))
+                    glints[point] = addSparkles(over: SIMD2(0.99, 0.99), at: SIMD3(px, -0.07, pz))
                     addBox(materials: [bedrock], size: SIMD3(0.99, 0.3, 0.99), at: SIMD3(px, -0.32, pz))
                     // A plank that shows once a crate has sunk here.
                     let plank = addBox(materials: [wood], size: SIMD3(0.97, 0.14, 0.97), at: SIMD3(px, -0.075, pz))
@@ -50,6 +54,7 @@ extension BoardScene {
             }
             for (point, plank) in planks {
                 plank.isHidden = !(to.filled.contains(point) && (e >= 1 || from.filled.contains(point)))
+                glints[point]?.isHidden = !plank.isHidden
             }
         }
     }
