@@ -9,8 +9,9 @@ extension BoardScene {
         // The fitted cliff is authored around the board, so its origin is the world's.
         addModel("canal-cliff-flush-fit-v2", at: .zero)
         let canalX = worldX(2)
-        addBox(materials: [material(BoardScene.water, roughness: 0.4)], size: SIMD3(0.985, 0.08, 3.95),
+        addBox(materials: [waterMaterial(BoardScene.water, flow: BoardScene.canalFlow)], size: SIMD3(0.985, 0.08, 3.95),
                at: SIMD3(canalX, -0.26, -0.525))
+        addSparkles(over: SIMD2(0.985, 3.95), at: SIMD3(canalX, -0.22, -0.525))
         // The cliff's carved sluice is narrow, so the canal tapers into it before the edge.
         addSpout(from: 1.35)
 
@@ -40,16 +41,23 @@ extension BoardScene {
                 addSurfaceTile(at: point, top: y)
             }
         }
-        // Foam streaks drifting along the canal.
+        // Foam streaks drifting along the canal with the water, back to the top once they reach the sluice.
         for z in [1, 3] {
             for dx: Float in [-0.29, 0.24] {
-                addBox(color: 0x94D6D8, size: SIMD3(0.035, 0.008, 0.34),
-                       at: SIMD3(canalX + dx, -0.216, worldZ(z) + (dx > 0 ? 0.17 : -0.20)))
+                let streak = addBox(color: 0x94D6D8, size: SIMD3(0.035, 0.008, 0.34),
+                                    at: SIMD3(canalX + dx, -0.216, worldZ(z) + (dx > 0 ? 0.17 : -0.20)))
+                spinners.append { seconds in
+                    streak.simdPosition.z += seconds * BoardScene.canalFlow.y
+                    if streak.simdPosition.z > 1.2 { streak.simdPosition.z -= 3.6 }
+                }
             }
         }
         addDrawbridge(across: canalX)
         if let lever = level.lever { addLever(at: lever) }
     }
+
+    /// How fast the canal runs toward its sluice, in metres a second (x, z).
+    static let canalFlow = SIMD2<Float>(0, 0.16)
 
     /// The deck hinges on the west bank and swings down across the canal.
     private func addDrawbridge(across canalX: Float) {
