@@ -10,11 +10,16 @@ final class BoardScene {
     let cameraNode = SCNNode()
     let level: Level
 
-    private let models = ModelLibrary.shared
+    let models = ModelLibrary.shared
     private let courier = SCNNode()
     private let shadow: SCNNode
     private let battery = SCNNode()
     private var materials: [String: SCNMaterial] = [:]
+    /// Scenery that follows a step, such as the drawbridge or the crates: called with the states a
+    /// step goes from and to, and how far through it is, eased (0 to 1).
+    var followers: [(SimState, SimState, Float) -> Void] = []
+    /// Scenery that moves on its own, such as the windmill's sails: called with each frame's seconds.
+    var spinners: [(Float) -> Void] = []
 
     /// The background behind the island.
     static let sky = UIColor(hex: 0xDCEADD)
@@ -28,11 +33,11 @@ final class BoardScene {
         addCamera()
         addLights()
         switch level.id {
-        case .garden:
-            buildGarden()
-        default:
-            // The other levels' scenery arrives in later phases; until then they get plain tiles.
-            buildPlainTiles()
+        case .garden: buildGarden()
+        case .canal: buildCanal()
+        case .meadow: buildMeadow()
+        case .terraces: buildTerraces()
+        case .crates: buildCrates()
         }
         addSocket()
         addBattery()
@@ -50,7 +55,7 @@ final class BoardScene {
     func worldX(_ x: Int) -> Float { Float(x) - Float(level.width - 1) / 2 }
     func worldZ(_ z: Int) -> Float { Float(z) - Float(level.depth - 1) / 2 }
 
-    private var isLarge: Bool { level.width > 5 }
+    var isLarge: Bool { level.width > 5 }
 
     // MARK: - Camera and light
 
@@ -65,18 +70,36 @@ final class BoardScene {
         scene.rootNode.addChildNode(cameraNode)
     }
 
-    private var cameraBase: simd_float4x4 = matrix_identity_float4x4
+    /// How far the player has zoomed in: 1 is the fitted view.
+    private(set) var zoom: Double = 1
+    /// How far the player has turned the board, in radians about its upright axis.
+    private(set) var turn: Float = 0
+    static let zoomRange = 0.7...2.5
+    private var lastFrame: (viewSize: CGSize, board: CGRect, uprightPhone: Bool)?
+
+    /// Zooms and turns the view, keeping the board's centre where it is.
+    func look(zoom: Double, turn: Float) {
+        self.zoom = min(max(zoom, BoardScene.zoomRange.lowerBound), BoardScene.zoomRange.upperBound)
+        self.turn = turn
+        if let last = lastFrame { frame(viewSize: last.viewSize, board: last.board, uprightPhone: last.uprightPhone) }
+    }
 
     /// Fits the board into `board`, a rectangle within a view of `viewSize` points: the board's span
     /// fills the rectangle's shorter side and sits at its centre, though the view draws around it.
-    func frame(viewSize: CGSize, board: CGRect) {
+    /// On a phone held upright the 8×8 boards are framed tighter, as in the web build.
+    func frame(viewSize: CGSize, board: CGRect, uprightPhone: Bool = false) {
         guard viewSize.width > 0, viewSize.height > 0, board.width > 0, board.height > 0 else { return }
-        let span = isLarge ? 13.4 : 8.7
-        let pointsPerMetre = max(1, min(board.width / span, board.height / span))
+        lastFrame = (viewSize, board, uprightPhone)
+        let tight = isLarge && uprightPhone
+        let span = isLarge ? (tight ? 10.2 : 13.4) : 8.7
+        let pointsPerMetre = max(1, min(board.width / span, board.height / span)) * zoom
         let metresPerPoint = Float(1 / pointsPerMetre)
         cameraNode.camera?.orthographicScale = Double(viewSize.height) / pointsPerMetre / 2
-        cameraNode.simdPosition = SIMD3(8, 6.4, 8)
-        cameraNode.simdLook(at: SIMD3(0, isLarge ? -2.6 : -1.6, 0))
+        // The camera circles the board's upright axis as the player turns it.
+        let home = SIMD3<Float>(8, 6.4, 8)
+        let (s, c) = (sin(turn), cos(turn))
+        cameraNode.simdPosition = SIMD3(home.x * c + home.z * s, home.y, home.z * c - home.x * s)
+        cameraNode.simdLook(at: SIMD3(0, isLarge ? (tight ? -0.7 : -2.6) : -1.6, 0))
         // Shift the camera sideways so the board's centre lands on the rectangle's centre.
         let dx = Float(board.midX - viewSize.width / 2) * metresPerPoint
         let dy = Float(board.midY - viewSize.height / 2) * metresPerPoint
@@ -127,10 +150,13 @@ final class BoardScene {
 
     private func buildGarden() {
         // The cliff's origin is the centre of the board's support top.
-        let cliff = models.node("garden-cliff-flush-fit")
-        cliff.simdPosition = SIMD3(0, -0.14, 0)
-        scene.rootNode.addChildNode(cliff)
+        addModel("garden-cliff-flush-fit", at: SIMD3(0, -0.14, 0))
+        buildMeadowGround()
+    }
 
+    /// Garden Workshop's and Windmill Steps' ground: turf and path tiles at one height. A `#` tile is
+    /// a raised grass block in the garden and a hedge in the meadow.
+    func buildMeadowGround() {
         for z in 0..<level.depth {
             for x in 0..<level.width {
                 let point = Point(x, z)
@@ -144,7 +170,9 @@ final class BoardScene {
                 } else {
                     addGrass(at: point, centre: centre)
                 }
-                if tile == "#" {
+                if tile == "#" && level.id == .meadow {
+                    addModel("meadow-hedge-fit", at: centre)
+                } else if tile == "#" {
                     // A raised tile: a smaller grass block standing on the grass.
                     addTile("grass-tile-retry", centre: centre, size: SIMD3(0.895, 0.39, 0.895), top: 0.41,
                             quarterTurns: (x + z) % 4)
@@ -177,23 +205,25 @@ final class BoardScene {
                 quarterTurns: (3 * x + z) % 4, tint: tint)
     }
 
-    /// The other levels until their scenery is built: a grass or path slab per tile at its height.
-    private func buildPlainTiles() {
-        for z in 0..<level.depth {
-            for x in 0..<level.width {
-                let point = Point(x, z)
-                guard let tile = level.tile(at: point), tile != "~" else { continue }
-                let top = Float(level.height(at: point))
-                addTile(level.path.contains(point) ? "path-tile" : "grass-tile-retry",
-                        centre: SIMD3(worldX(x), 0, worldZ(z)), size: SIMD3(0.997, 0.17, 0.997), top: top - 0.006,
-                        quarterTurns: (3 * x + z) % 4)
-            }
-        }
+    /// The thin grass or path tile the canal, terrace and quay levels lay on their rock, its top at `top`.
+    func addSurfaceTile(at point: Point, top: Float) {
+        addTile(level.path.contains(point) ? "path-tile" : "grass-tile-retry",
+                centre: SIMD3(worldX(point.x), 0, worldZ(point.z)), size: SIMD3(0.997, 0.17, 0.997),
+                top: top - 0.006, quarterTurns: (3 * point.x + point.z) % 4)
+    }
+
+    /// Places a model by its own origin.
+    @discardableResult
+    func addModel(_ name: String, at position: SIMD3<Float>, in parent: SCNNode? = nil) -> SCNNode {
+        let node = models.node(name)
+        node.simdPosition = position
+        (parent ?? scene.rootNode).addChildNode(node)
+        return node
     }
 
     /// Places a tile model stretched to `size` (world x, height, world z), its top at `top`, turned
     /// by quarter turns about its centre.
-    private func addTile(_ name: String, centre: SIMD3<Float>, size: SIMD3<Float>, top: Float,
+    func addTile(_ name: String, centre: SIMD3<Float>, size: SIMD3<Float>, top: Float,
                          quarterTurns: Int, tint: UIColor? = nil) {
         let model = tint.map { models.node(name, tint: $0) } ?? models.node(name)
         let (low, high) = models.bounds(name)
@@ -241,24 +271,95 @@ final class BoardScene {
         scene.rootNode.addChildNode(shadow)
     }
 
-    private func addBox(color: UInt32, size: SIMD3<Float>, at centre: SIMD3<Float>) {
-        let box = SCNBox(width: CGFloat(size.x), height: CGFloat(size.y), length: CGFloat(size.z), chamferRadius: 0)
-        box.firstMaterial = material(color)
-        let node = SCNNode(geometry: box)
-        node.simdPosition = centre
-        scene.rootNode.addChildNode(node)
+    @discardableResult
+    func addBox(color: UInt32, size: SIMD3<Float>, at centre: SIMD3<Float>, in parent: SCNNode? = nil) -> SCNNode {
+        addBox(materials: [material(color)], size: size, at: centre, in: parent)
     }
 
-    private func material(_ color: UInt32) -> SCNMaterial {
-        let key = String(color, radix: 16)
+    /// A box whose faces use `materials` in SceneKit's order: front (+z), right, back, left, top, bottom.
+    @discardableResult
+    func addBox(materials: [SCNMaterial], size: SIMD3<Float>, at centre: SIMD3<Float>, in parent: SCNNode? = nil) -> SCNNode {
+        let box = SCNBox(width: CGFloat(size.x), height: CGFloat(size.y), length: CGFloat(size.z), chamferRadius: 0)
+        box.materials = materials
+        let node = SCNNode(geometry: box)
+        node.simdPosition = centre
+        (parent ?? scene.rootNode).addChildNode(node)
+        return node
+    }
+
+    func material(_ color: UInt32, roughness: Double = 0.87) -> SCNMaterial {
+        cachedMaterial("\(String(color, radix: 16))-\(roughness)") { material in
+            material.diffuse.contents = UIColor(hex: color)
+            material.roughness.contents = roughness
+        }
+    }
+
+    /// A material made once per key and shared after that.
+    func cachedMaterial(_ key: String, _ make: (SCNMaterial) -> Void) -> SCNMaterial {
         if let material = materials[key] { return material }
         let material = SCNMaterial()
         material.lightingModel = .physicallyBased
-        material.diffuse.contents = UIColor(hex: color)
-        material.roughness.contents = 0.87
         material.metalness.contents = 0
+        material.roughness.contents = 0.87
+        make(material)
         materials[key] = material
         return material
+    }
+
+    /// A painted texture repeated `repeats` times across a face, moved along by `shift` repeats.
+    func painted(_ image: UIImage, key: String, roughness: Double, repeats: SIMD2<Float> = .one,
+                 shift: Float = 0) -> SCNMaterial {
+        cachedMaterial("\(key)-\(repeats.x)-\(repeats.y)-\(shift)") { material in
+            material.diffuse.contents = image
+            material.diffuse.wrapS = .repeat
+            material.diffuse.wrapT = .repeat
+            material.diffuse.mipFilter = .linear
+            material.diffuse.maxAnisotropy = 4
+            material.diffuse.contentsTransform = SCNMatrix4Mult(
+                SCNMatrix4MakeScale(repeats.x, repeats.y, 1), SCNMatrix4MakeTranslation(shift, 0, 0))
+            material.roughness.contents = roughness
+        }
+    }
+
+    /// The rock for a block `width` wide and `height` tall, its moss lip at the block's top edge.
+    func rock(width: Float = 0.973, height: Float, shift: Float = 0) -> SCNMaterial {
+        painted(PaintedTextures.wall, key: "rock", roughness: 0.92,
+                repeats: SIMD2(width, height / PaintedTextures.wallUnits), shift: shift)
+    }
+
+    /// A rock block standing under a tile, its top at `top`, going down to the cliff's support.
+    func addWallBlock(at point: Point, top: Float, bottom: Float = -0.68) {
+        let height = top - bottom
+        let shift = Float((point.x * 37 + point.z * 11) % 10) / 10
+        addBox(materials: [rock(height: height, shift: shift)], size: SIMD3(0.973, height, 0.973),
+               at: SIMD3(worldX(point.x), (top + bottom) / 2, worldZ(point.z)))
+    }
+
+    /// The water that leaves the 5×5 island through the cliff's carved sluice: it tapers from a full
+    /// tile wide to the spout between `start` and the cliff's edge.
+    func addSpout(from start: Float) {
+        let x = worldX(2), y: Float = -0.219
+        let half: [Float] = [0.4925, 0.4925, 0.10, 0.10], zs: [Float] = [start, start + 0.1, 2.18, 2.5]
+        var points: [SCNVector3] = []
+        for i in 0..<4 {
+            points.append(SCNVector3(x - half[i], y, zs[i]))
+            points.append(SCNVector3(x + half[i], y, zs[i]))
+        }
+        let indices: [Int32] = [0, 2, 1, 1, 2, 3, 2, 4, 3, 3, 4, 5, 4, 6, 5, 5, 6, 7]
+        let normals = Array(repeating: SCNVector3(0, 1, 0), count: points.count)
+        let geometry = SCNGeometry(sources: [SCNGeometrySource(vertices: points), SCNGeometrySource(normals: normals)],
+                                   elements: [SCNGeometryElement(indices: indices, primitiveType: .triangles)])
+        let water = material(BoardScene.water, roughness: 0.4)
+        water.isDoubleSided = true
+        geometry.materials = [water]
+        scene.rootNode.addChildNode(SCNNode(geometry: geometry))
+    }
+
+    static let water: UInt32 = 0x399EB5
+
+    /// Advances scenery that moves on its own by `seconds`.
+    func spin(by seconds: Double) {
+        for spinner in spinners { spinner(Float(seconds)) }
     }
 
     // MARK: - Showing a state
@@ -272,6 +373,7 @@ final class BoardScene {
         var place = start + (end - start) * e
         let ground = place.y
         if moving { place.y += sin(.pi * e) * 0.12 }
+        for follower in followers { follower(from, to, e) }
         courier.simdPosition = place
         let angle = -Float(from.heading) * .pi / 2 + (-Float(to.heading) + Float(from.heading)) * .pi / 2 * e
         courier.simdEulerAngles = SIMD3(0, angle, 0)
