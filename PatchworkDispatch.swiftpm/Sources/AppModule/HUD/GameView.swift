@@ -6,10 +6,14 @@ import SwiftUI
 struct GameView: View {
     @State private var game: GameModel
     @State private var board: BoardScene
+    @State private var headerHeight: CGFloat = 0
+    /// Opens another level.
+    var choose: (Level.ID) -> Void = { _ in }
 
-    init(level: Level) {
+    init(level: Level, choose: @escaping (Level.ID) -> Void = { _ in }) {
         _game = State(initialValue: GameModel(level: level))
         _board = State(initialValue: BoardScene(level: level))
+        self.choose = choose
     }
 
     var body: some View {
@@ -19,9 +23,10 @@ struct GameView: View {
             Group {
                 if stacked {
                     VStack(spacing: 0) {
-                        stage(compact: true)
+                        stage(compact: true, uprightPhone: true)
+                        // Two queues need more room, as in the web build.
                         ProgramPad(game: game, compact: true)
-                            .frame(height: max(252, size.height * 0.42))
+                            .frame(height: game.level.hasRoutine ? max(318, size.height * 0.5) : max(252, size.height * 0.42))
                             .padding(.horizontal, 7)
                             .padding(.bottom, 8)
                     }
@@ -43,40 +48,67 @@ struct GameView: View {
         }
     }
 
-    private func stage(compact: Bool) -> some View {
+    private func stage(compact: Bool, uprightPhone: Bool = false) -> some View {
         GeometryReader { proxy in
-            let headerHeight: CGFloat = compact ? 70 : 110
-            let boardRect = CGRect(x: 10, y: headerHeight, width: max(0, proxy.size.width - 20),
-                                   height: max(0, proxy.size.height - headerHeight - 9))
+            // The board fills what the mission header leaves below it.
+            let top = max(headerHeight, compact ? 64 : 78)
+            let boardRect = CGRect(x: 10, y: top, width: max(0, proxy.size.width - 20),
+                                   height: max(0, proxy.size.height - top - 9))
             ZStack(alignment: .topLeading) {
-                BoardView(game: game, board: board, frame: boardRect)
+                BoardView(game: game, board: board, size: proxy.size, frame: boardRect, uprightPhone: uprightPhone)
                     .accessibilityHidden(true)
-                MissionHeader(level: game.level, compact: compact)
+                MissionHeader(level: game.level, compact: compact, choose: choose)
                     .padding(.top, compact ? 9 : 14)
                     .padding(.horizontal, compact ? 12 : 16)
+                    .onGeometryChange(for: CGFloat.self) { $0.frame(in: .local).maxY } action: { headerHeight = $0 }
             }
         }
     }
 }
 
-/// The level's name, title and goal over the board.
+/// The level's name, title and goal over the board, with links to the levels either side.
 struct MissionHeader: View {
     let level: Level
     var compact = false
+    var choose: (Level.ID) -> Void = { _ in }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text("PATCHWORK DISPATCH · \(level.name.uppercased())")
-                .font(Theme.font(11, .semibold))
-                .tracking(1.3)
-                .foregroundStyle(Theme.mutedInk)
-            Text(level.title)
-                .font(Theme.font(compact ? 24 : 34, .black))
-                .tracking(-0.8)
-            Text(level.goal)
-                .font(Theme.font(13, .semibold))
-                .lineLimit(compact ? 2 : 3)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("PATCHWORK DISPATCH · \(level.name.uppercased())")
+                    .font(Theme.font(11, .semibold))
+                    .tracking(1.3)
+                    .foregroundStyle(Theme.mutedInk)
+                Text(level.title)
+                    .font(Theme.font(compact ? 24 : 34, .black))
+                    .tracking(-0.8)
+                // On a phone the two-queue level needs the room for its board.
+                if !(compact && level.hasRoutine) {
+                    Text(level.goal)
+                        .font(Theme.font(13, .semibold))
+                        .lineLimit(compact ? 2 : 3)
+                }
+            }
+            .accessibilityElement(children: .combine)
+            links
         }
-        .accessibilityElement(children: .combine)
+    }
+
+    private var links: some View {
+        let all = Level.all
+        let index = all.firstIndex { $0.id == level.id } ?? 0
+        return HStack(spacing: 12) {
+            if index > 0 { link(all[index - 1], "← \(all[index - 1].name)") }
+            if index < all.count - 1 { link(all[index + 1], "\(all[index + 1].name) →") }
+        }
+    }
+
+    private func link(_ other: Level, _ label: String) -> some View {
+        Button(label) { choose(other.id) }
+            .font(Theme.font(12, .heavy))
+            .foregroundStyle(Theme.link)
+            .frame(minHeight: compact ? 32 : 44)
+            .contentShape(Rectangle())
+            .accessibilityLabel("Open \(other.name)")
     }
 }
