@@ -45,7 +45,8 @@ let package = Package(
             dependencies: ["Rules"],
             path: "Sources/AppModule",
             resources: [
-                .copy("Resources/Models")
+                .copy("Resources/Models"),
+                .copy("Resources/Sounds")
             ]
         ),
         .testTarget(
