@@ -3,7 +3,7 @@ import Observation
 import Rules
 
 /// What the player has done, kept in the app's user defaults so it is there next launch: the level
-/// they were on, the cards they laid on each level, and the levels they have solved themselves.
+/// they were on, the cards they laid on each level, and the levels they have solved.
 @MainActor
 @Observable
 final class SavedProgress {
@@ -14,7 +14,7 @@ final class SavedProgress {
         didSet { defaults.set(level.rawValue, forKey: Keys.level) }
     }
 
-    /// Levels won with the player's own cards, not the Solve button's.
+    /// Levels won, which opens the level after each.
     private(set) var solved: Set<Level.ID>
 
     @ObservationIgnored private let defaults: UserDefaults
