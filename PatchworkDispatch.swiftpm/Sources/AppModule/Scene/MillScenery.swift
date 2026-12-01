@@ -58,7 +58,7 @@ extension BoardScene {
     }
 
     /// The meadow's windmill, its sails turning on their hub.
-    private func addWindmill(at centre: SIMD3<Float>) {
+    func addWindmill(at centre: SIMD3<Float>) {
         addModel("meadow-windmill-body", at: centre)
         let hub = SCNNode()
         hub.simdPosition = centre + SIMD3(0, 0.9029, 0.3207)
