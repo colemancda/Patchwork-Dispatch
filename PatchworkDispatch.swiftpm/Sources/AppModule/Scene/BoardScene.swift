@@ -46,6 +46,7 @@ final class BoardScene {
         case .terraces: buildTerraces()
         case .crates: buildCrates()
         case .cascade: buildCascade()
+        case .mill: buildMill()
         }
         addSocket()
         addBattery()
