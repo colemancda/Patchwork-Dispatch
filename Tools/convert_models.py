@@ -8,7 +8,7 @@ Swift game then loads each file and places it without measuring it first.
 Run with Blender 4.2 or later (tested with 5.3):
 
     /Applications/Blender.app/Contents/MacOS/Blender -b -P Tools/convert_models.py -- \
-        --source <web project>/public/models [--out <dir>] [--only coral-courier ...]
+        --source <web project>/public/models [--out <dir>] [--only path-tile ...]
 
 --source  folder holding the .glb files named in models.json
 --out     where the .usdz files go (default: the app's Resources/Models folder)
