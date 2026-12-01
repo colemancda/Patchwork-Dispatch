@@ -10,8 +10,10 @@ struct GameView: View {
     /// Opens another level.
     var choose: (Level.ID) -> Void = { _ in }
 
+    private let progress = SavedProgress.shared
+
     init(level: Level, choose: @escaping (Level.ID) -> Void = { _ in }) {
-        _game = State(initialValue: GameModel(level: level))
+        _game = State(initialValue: GameModel(level: level, program: SavedProgress.shared.program(for: level.id)))
         _board = State(initialValue: BoardScene(level: level))
         self.choose = choose
     }
@@ -42,6 +44,13 @@ struct GameView: View {
         }
         .background(Theme.sky.ignoresSafeArea())
         .foregroundStyle(Theme.ink)
+        // Keep the player's own cards, and note a win with them; the Solve button's cards are only shown.
+        .onChange(of: game.program) {
+            if !game.isShowingSolution { progress.save(game.program, for: game.level.id) }
+        }
+        .onChange(of: game.run.state.result) {
+            if game.run.state.result == .won && !game.isShowingSolution { progress.markSolved(game.level.id) }
+        }
         .task {
             // For checking playback without touch: launch with -PDSolve to play the solution.
             if ProcessInfo.processInfo.arguments.contains("-PDSolve") { game.solve() }
@@ -57,7 +66,7 @@ struct GameView: View {
             ZStack(alignment: .topLeading) {
                 BoardView(game: game, board: board, size: proxy.size, frame: boardRect, uprightPhone: uprightPhone)
                     .accessibilityHidden(true)
-                MissionHeader(level: game.level, compact: compact, choose: choose)
+                MissionHeader(level: game.level, solved: progress.solved, compact: compact, choose: choose)
                     .padding(.top, compact ? 9 : 14)
                     .padding(.horizontal, compact ? 12 : 16)
                     .onGeometryChange(for: CGFloat.self) { $0.frame(in: .local).maxY } action: { headerHeight = $0 }
@@ -69,6 +78,8 @@ struct GameView: View {
 /// The level's name, title and goal over the board, with links to the levels either side.
 struct MissionHeader: View {
     let level: Level
+    /// The levels the player has solved, ticked in the header and its links.
+    var solved: Set<Level.ID> = []
     var compact = false
     var choose: (Level.ID) -> Void = { _ in }
 
@@ -79,9 +90,16 @@ struct MissionHeader: View {
                     .font(Theme.font(11, .semibold))
                     .tracking(1.3)
                     .foregroundStyle(Theme.mutedInk)
-                Text(level.title)
-                    .font(Theme.font(compact ? 24 : 34, .black))
-                    .tracking(-0.8)
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(level.title)
+                        .font(Theme.font(compact ? 24 : 34, .black))
+                        .tracking(-0.8)
+                    if solved.contains(level.id) {
+                        Label("Solved", systemImage: "checkmark.circle.fill")
+                            .font(Theme.font(12, .heavy))
+                            .foregroundStyle(Theme.link)
+                    }
+                }
                 // On a phone the two-queue level needs the room for its board.
                 if !(compact && level.hasRoutine) {
                     Text(level.goal)
@@ -104,11 +122,11 @@ struct MissionHeader: View {
     }
 
     private func link(_ other: Level, _ label: String) -> some View {
-        Button(label) { choose(other.id) }
+        Button(solved.contains(other.id) ? "\(label) ✓" : label) { choose(other.id) }
             .font(Theme.font(12, .heavy))
             .foregroundStyle(Theme.link)
             .frame(minHeight: compact ? 32 : 44)
             .contentShape(Rectangle())
-            .accessibilityLabel("Open \(other.name)")
+            .accessibilityLabel("Open \(other.name)\(solved.contains(other.id) ? ", solved" : "")")
     }
 }
