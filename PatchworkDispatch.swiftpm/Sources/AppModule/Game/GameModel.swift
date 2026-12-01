@@ -35,6 +35,9 @@ final class GameModel {
     private(set) var isShowingSolution = false
     /// A message that replaces the run's own until the next step.
     private var notice: String?
+    /// The drawbridges the windmill has raised for this run, on Windmill Bridges. The Reset button
+    /// raises a different set; editing the cards keeps it.
+    private(set) var raised: Set<Point>
     /// Seconds per command, as the web build's tuning panel sets it.
     var stepSeconds = 0.32
 
@@ -45,7 +48,9 @@ final class GameModel {
     init(level: Level, program: Program = Program()) {
         self.level = level
         self.program = program
-        run = Run(level: level, program: program)
+        let raised = Run.arrangements(of: level).randomElement() ?? []
+        self.raised = raised
+        run = Run(level: level, program: program, raised: raised)
         reset()
     }
 
@@ -183,9 +188,18 @@ final class GameModel {
     func reset() {
         isRunning = false
         animation = nil
-        run = Run(level: level, program: program)
+        run = Run(level: level, program: program, raised: raised)
         selection = nil
         notice = program.main.isEmpty ? nil : "Ready from the first command."
+    }
+
+    /// The Reset button: puts the courier back and, on Windmill Bridges, has the windmill raise a
+    /// different set of bridges.
+    func restart() {
+        let others = Run.arrangements(of: level).filter { $0 != raised }
+        if let next = others.randomElement() { raised = next }
+        reset()
+        if !others.isEmpty { notice = "The windmill has set the bridges again. Ready from the first command." }
     }
 
     func step() {
