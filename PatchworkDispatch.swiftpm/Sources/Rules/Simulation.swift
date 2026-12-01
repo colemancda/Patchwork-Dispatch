@@ -97,7 +97,7 @@ extension Level {
             next.load = .delivered
             next.result = .won
             next.message = "Delivery complete!"
-        case .loop, .endLoop, .stitch, .ifBridgeUp, .endIf:
+        case .loop, .endLoop, .stitch, .ifBridgeUp, .endIf, .whileClear, .endWhile:
             // Program.steps(for:) expands these; on a level without a routine a Stitch card is unknown.
             return next.blocked("Unknown command.")
         }
