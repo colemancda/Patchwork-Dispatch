@@ -85,6 +85,8 @@ struct MissionHeader: View {
     var solved: Set<Level.ID> = []
     var compact = false
     var choose: (Level.ID) -> Void = { _ in }
+    @State private var sounds = Sounds.shared
+    @State private var showsCredits = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
@@ -133,7 +135,22 @@ struct MissionHeader: View {
                         .accessibilityLabel("\(all[index + 1].name), locked until you solve this level")
                 }
             }
+            Spacer(minLength: 0)
+            Button {
+                sounds.isOn.toggle()
+            } label: {
+                Image(systemName: sounds.isOn ? "speaker.wave.2.fill" : "speaker.slash.fill")
+                    .frame(minWidth: compact ? 32 : 44, minHeight: compact ? 32 : 44)
+                    .contentShape(Rectangle())
+            }
+            .accessibilityLabel(sounds.isOn ? "Turn sound off" : "Turn sound on")
+            Button("Credits") { showsCredits = true }
+                .frame(minHeight: compact ? 32 : 44)
+                .contentShape(Rectangle())
         }
+        .font(Theme.font(12, .heavy))
+        .foregroundStyle(Theme.link)
+        .sheet(isPresented: $showsCredits) { CreditsView() }
     }
 
     private func link(_ other: Level, _ label: String) -> some View {
@@ -152,6 +169,33 @@ private struct TrailingIcon: LabelStyle {
         HStack(spacing: 4) {
             configuration.title
             configuration.icon.imageScale(.small)
+        }
+    }
+}
+
+/// Who made the game's sounds. Eric Matyas asks to be credited inside the game itself.
+struct CreditsView: View {
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section("Music") {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("\u{201C}Funky Gameplay\u{201D}")
+                        Text("Music by Eric Matyas")
+                        Link("www.soundimage.org", destination: URL(string: "https://soundimage.org")!)
+                    }
+                }
+                Section("Sound effects") {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Kenney (CC0)")
+                        Link("www.kenney.nl", destination: URL(string: "https://www.kenney.nl")!)
+                    }
+                }
+            }
+            .navigationTitle("Credits")
+            .toolbar { Button("Done") { dismiss() } }
         }
     }
 }
