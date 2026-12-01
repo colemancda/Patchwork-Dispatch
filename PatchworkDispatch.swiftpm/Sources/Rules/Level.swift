@@ -9,11 +9,12 @@
 /// - Crate Quay: `.` quay, `#` hedge, `~` water that a pushed crate fills.
 /// - Cascade Falls: terraces and stairs as on Stitch Terraces, `~` a stream that falls from terrace to
 ///   terrace, and `b` a footbridge over it, level with the tile to its west.
+/// - Hedge Maze: `.` path, `#` hedge, `w` windmill.
 /// - Windmill Bridges: `.` meadow, `#` hedge, `w` windmill, `~` canal, `b` drawbridge, `l` the lever
 ///   that raises and lowers the drawbridge east of it.
 public struct Level: Identifiable, Sendable {
     public enum ID: String, CaseIterable, Codable, Sendable {
-        case garden, canal, meadow, terraces, crates, cascade, mill
+        case garden, canal, meadow, terraces, crates, cascade, mill, maze
     }
 
     public let id: ID
@@ -53,6 +54,11 @@ public struct Level: Identifiable, Sendable {
 
     /// The drawbridges levers work, which a run can find raised or lowered.
     public var bridges: Set<Point> { Set(bridgeLevers.values) }
+
+    /// Whether the courier could step onto the tile ahead: what a While card asks.
+    public func isPathClear(in state: SimState) -> Bool {
+        execute(.move, in: state).result != .blocked
+    }
 
     /// Whether the tile ahead of the courier is a raised drawbridge: what an If card asks.
     public func isBridgeUpAhead(in state: SimState) -> Bool {
@@ -101,7 +107,7 @@ extension Level {
                 return Double(stair.low) * Level.terraceRise + Level.terraceRise / 2
             }
             return Double(terrace(at: point)) * Level.terraceRise
-        case .garden, .meadow, .crates, .mill:
+        case .garden, .meadow, .crates, .mill, .maze:
             return 0
         }
     }
@@ -145,9 +151,9 @@ extension Level {
     /// Crate Quay's pushes are handled by the simulation, which can change the crates.
     func moveProblem(from: Point, to: Point, bridgeDown: Bool, raised: Set<Point> = []) -> String? {
         switch id {
-        case .garden, .meadow:
+        case .garden, .meadow, .maze:
             switch tile(at: to) {
-            case "#": return id == .meadow ? "A hedge blocks the way." : "A raised tile blocks the way."
+            case "#": return id == .garden ? "A raised tile blocks the way." : "A hedge blocks the way."
             case "w": return "The windmill blocks the way."
             case "~": return "The stream blocks the way."
             case ".": return nil
