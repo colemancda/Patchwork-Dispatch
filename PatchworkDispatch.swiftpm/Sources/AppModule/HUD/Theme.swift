@@ -9,6 +9,7 @@ enum Theme {
     static let blocked = Color(hex: 0x992D1E)
     static let won = Color(hex: 0x23613E)
     static let sky = Color(hex: 0xDCEADD)
+    static let link = Color(hex: 0x305C45)
 
     static let panel = Color(hex: 0xF8EFDA)
     static let panelBorder = Color(hex: 0xD9C8A6)
