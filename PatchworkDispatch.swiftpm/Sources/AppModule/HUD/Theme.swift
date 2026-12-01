@@ -29,6 +29,8 @@ enum Theme {
     static let leverCard = Color(hex: 0xCCE4D9)
     static let ifCard = Color(hex: 0xF6DCC8)
     static let ifBorder = Color(hex: 0xC48E6A)
+    static let whileCard = Color(hex: 0xD6E4F2)
+    static let whileBorder = Color(hex: 0x7F9DBE)
 
     static let go = Color(hex: 0x356747)
     static let goBorder = Color(hex: 0x264D33)
