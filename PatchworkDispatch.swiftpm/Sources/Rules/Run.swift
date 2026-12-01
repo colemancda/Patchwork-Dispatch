@@ -13,18 +13,48 @@ public struct Run: Sendable {
     public private(set) var current: Int?
 
     public static let endedMessage = "Program ended before delivery. Edit it or reset to try again."
+    public static let luckyMessage = "Delivered, but only because of how these bridges stood. Make it work however the windmill sets them."
 
-    public init(level: Level, program: Program) {
+    /// Whether a delivery must also win with every other arrangement of the drawbridges, so the
+    /// level is solved by a program and not by luck.
+    private let checksEveryArrangement: Bool
+
+    /// A run from the level's start. On Windmill Bridges `raised` is the drawbridges the windmill
+    /// has raised for this run; by default all of them.
+    public init(level: Level, program: Program, raised: Set<Point>? = nil) {
+        self.init(level: level, program: program, raised: raised, checksEveryArrangement: !level.bridges.isEmpty)
+    }
+
+    private init(level: Level, program: Program, raised: Set<Point>?, checksEveryArrangement: Bool) {
         self.level = level
         self.program = program
+        self.checksEveryArrangement = checksEveryArrangement
+        let start = SimState(level: level, raised: raised)
         do {
-            steps = try program.steps(for: level)
+            steps = try program.steps(for: level, from: start)
             problem = nil
         } catch {
             steps = []
             problem = error.message
         }
-        state = SimState(level: level)
+        state = start
+    }
+
+    /// Every set of the level's drawbridges the windmill can raise.
+    public static func arrangements(of level: Level) -> [Set<Point>] {
+        let bridges = level.bridges.sorted { ($0.z, $0.x) < ($1.z, $1.x) }
+        return (0..<(1 << bridges.count)).map { mask in
+            Set(bridges.indices.filter { mask & (1 << $0) != 0 }.map { bridges[$0] })
+        }
+    }
+
+    /// Whether the program delivers the cell whichever drawbridges start raised.
+    public func winsEveryArrangement() -> Bool {
+        Run.arrangements(of: level).allSatisfy { raised in
+            var run = Run(level: level, program: program, raised: raised, checksEveryArrangement: false)
+            run.finish()
+            return run.state.result == .won
+        }
     }
 
     /// True once the courier has won, been blocked, or run out of steps.
@@ -53,6 +83,10 @@ public struct Run: Sendable {
         next += 1
         if state.result == .ready && next == steps.count {
             state.message = Run.endedMessage
+        }
+        if state.result == .won && checksEveryArrangement && !winsEveryArrangement() {
+            state.result = .blocked
+            state.message = Run.luckyMessage
         }
         return before
     }
