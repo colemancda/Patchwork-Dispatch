@@ -101,6 +101,7 @@ struct ProgramPad: View {
         case .loop, .endLoop: Theme.loopCard
         case .stitch: Theme.stitchCard
         case .useLever: Theme.leverCard
+        case .ifBridgeUp, .endIf: Theme.ifCard
         default: Theme.paletteButton
         }
     }
@@ -109,6 +110,7 @@ struct ProgramPad: View {
         switch command {
         case .loop, .endLoop: Theme.loopBorder
         case .stitch: Theme.stitchBorder
+        case .ifBridgeUp, .endIf: Theme.ifBorder
         default: Theme.buttonBorder
         }
     }
@@ -125,7 +127,7 @@ struct ProgramPad: View {
             Button("▷ Step") { game.step() }
                 .buttonStyle(PadButtonStyle(fill: Theme.step))
                 .disabled(!game.canStep)
-            Button("↺ Reset") { game.reset() }
+            Button("↺ Reset") { game.restart() }
                 .buttonStyle(PadButtonStyle(fill: Theme.reset))
             #if DEBUG
             // A shortcut for testing; players solve each level themselves.
@@ -199,9 +201,11 @@ struct QueueBox: View {
         let current = game.isCurrent(queue, index)
         let selected = game.isSelected(queue, index)
         let fill: Color = current ? Theme.current
-            : command.isLoopCard ? Theme.loopCard : command == .stitch ? Theme.stitchCard : Theme.button
+            : command.isLoopCard ? Theme.loopCard : command == .stitch ? Theme.stitchCard
+            : command.isIfCard ? Theme.ifCard : Theme.button
         let border: Color = current ? Theme.currentBorder
-            : command.isLoopCard ? Theme.loopBorder : command == .stitch ? Theme.stitchBorder : Theme.buttonBorder
+            : command.isLoopCard ? Theme.loopBorder : command == .stitch ? Theme.stitchBorder
+            : command.isIfCard ? Theme.ifBorder : Theme.buttonBorder
         return Button { game.tapCard(queue, index) } label: {
             CommandFace(command: command, label: command.label, iconSize: 15, labelSize: 10)
                 .padding(.top, 5)
