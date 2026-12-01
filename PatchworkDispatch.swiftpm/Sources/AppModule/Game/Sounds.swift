@@ -3,8 +3,8 @@ import Observation
 import Rules
 
 /// The game's sound: a short effect for each thing the courier does and each edit to the cards, and
-/// music looping under it. Effects are Kenney's (CC0); the music is Eric Matyas's "Funky Gameplay",
-/// credited in the Credits sheet as he asks. Tools/convert_sounds.sh makes the files.
+/// music looping under it. Effects are Kenney's (CC0); the music is Eric Matyas's "Ballooning",
+/// credited on the app's page in the Settings app (Settings.bundle). Tools/convert_sounds.sh makes the files.
 ///
 /// Uses the ambient audio session, so the ring/silent switch silences it and other apps' audio
 /// keeps playing. The player can turn it off; that choice is kept in user defaults.
