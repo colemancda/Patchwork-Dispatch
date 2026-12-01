@@ -22,6 +22,8 @@ public struct SimState: Hashable, Codable, Sendable {
     public var message: String
     /// Canal Crossing's drawbridge.
     public var bridgeDown: Bool
+    /// Windmill Bridges' drawbridges that are up.
+    public var raised: Set<Point>
     /// Crate Quay's crates, in the level's order; nil once a crate has sunk into the water.
     public var crates: [Point?]
     /// Water tiles a sunken crate has filled.
@@ -29,13 +31,16 @@ public struct SimState: Hashable, Codable, Sendable {
 
     public var facing: Direction { Direction(quarterTurns: heading) }
 
-    public init(level: Level) {
+    /// The state at the start of a run. On Windmill Bridges `raised` says which drawbridges the
+    /// windmill has raised; by default all of them.
+    public init(level: Level, raised: Set<Point>? = nil) {
         position = level.start
         heading = level.facing.rawValue
         load = .waiting
         result = .ready
         message = "Tap a command to add it."
         bridgeDown = false
+        self.raised = raised ?? level.bridges
         crates = level.crates
         filled = []
     }
@@ -60,7 +65,7 @@ extension Level {
             let to = next.position + next.facing
             if id == .crates {
                 if let problem = push(&next, to: to) { return next.blocked(problem) }
-            } else if let problem = moveProblem(from: next.position, to: to, bridgeDown: next.bridgeDown) {
+            } else if let problem = moveProblem(from: next.position, to: to, bridgeDown: next.bridgeDown, raised: next.raised) {
                 return next.blocked(problem)
             }
             next.position = to
@@ -68,6 +73,14 @@ extension Level {
             next.heading -= 1
         case .turnRight:
             next.heading += 1
+        case .useLever where !bridgeLevers.isEmpty:
+            guard let bridge = bridgeLevers[next.position] else { return next.blocked("Stand on a lever tile to use it.") }
+            if next.raised.remove(bridge) != nil {
+                next.message = "Bridge lowered."
+            } else {
+                next.raised.insert(bridge)
+                next.message = "Bridge raised. It was already down!"
+            }
         case .useLever:
             guard let lever, next.position == lever else { return next.blocked("Stand on the lever tile to use it.") }
             next.bridgeDown = true
@@ -84,7 +97,7 @@ extension Level {
             next.load = .delivered
             next.result = .won
             next.message = "Delivery complete!"
-        case .loop, .endLoop, .stitch:
+        case .loop, .endLoop, .stitch, .ifBridgeUp, .endIf:
             // Program.steps(for:) expands these; on a level without a routine a Stitch card is unknown.
             return next.blocked("Unknown command.")
         }
