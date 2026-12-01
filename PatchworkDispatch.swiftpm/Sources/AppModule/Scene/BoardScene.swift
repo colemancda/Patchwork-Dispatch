@@ -12,6 +12,13 @@ final class BoardScene {
 
     let models = ModelLibrary.shared
     private let courier = SCNNode()
+    /// The courier's walk cycle, played while it steps or turns.
+    private var walk: SCNAnimationPlayer?
+    private var isWalking = false
+    /// Seconds since the scene started, and when the courier last moved, so the walk does not stop
+    /// and restart in the moment between two steps of a run.
+    private var clock: Double = 0
+    private var lastMoved: Double = -1
     private let shadow: SCNNode
     private let battery = SCNNode()
     private var materials: [String: SCNMaterial] = [:]
@@ -279,19 +286,23 @@ final class BoardScene {
     }
 
     private func addCourier() {
-        let skin = models.node("coral-courier")
+        // The rigged courier from Meshy, with its walk cycle (Tools/convert_walker.py).
+        let skin = models.animatedNode("coral-courier-walk")
+        skin.enumerateHierarchy { node, stop in
+            guard let key = node.animationKeys.first, let player = node.animationPlayer(forKey: key) else { return }
+            player.animation.repeatCount = .infinity
+            player.animation.isRemovedOnCompletion = false
+            player.animation.blendInDuration = 0.15
+            // One 1.04 s cycle is two strides; a step takes 0.32 s, so play it fast enough for a
+            // stride a tile.
+            player.speed = 1.6
+            player.stop()
+            walk = player
+            stop.pointee = true
+        }
         // The artwork faces +z; the courier walks toward its local -z.
         skin.simdEulerAngles = SIMD3(0, .pi, 0)
         courier.addChildNode(skin)
-        // A small marker in front of the feet shows which way the courier faces.
-        let cone = SCNCone(topRadius: 0, bottomRadius: 0.13, height: 0.21)
-        cone.radialSegmentCount = 3
-        cone.firstMaterial = material(0x4B6650)
-        let pointer = SCNNode(geometry: cone)
-        pointer.simdPosition = SIMD3(0, 0.024, -0.39)
-        pointer.simdEulerAngles = SIMD3(-.pi / 2, 0, 0)
-        pointer.simdScale = SIMD3(1.15, 1, 1)
-        courier.addChildNode(pointer)
         scene.rootNode.addChildNode(courier)
         shadow.geometry?.firstMaterial = material(0x90704D)
         scene.rootNode.addChildNode(shadow)
@@ -385,6 +396,12 @@ final class BoardScene {
 
     /// Advances scenery that moves on its own by `seconds`.
     func spin(by seconds: Double) {
+        clock += seconds
+        // Settle back to standing once the courier has been still for a moment.
+        if isWalking && clock - lastMoved > 0.12 {
+            walk?.stop(withBlendOutDuration: 0.2)
+            isWalking = false
+        }
         if let goal {
             let k = min(1, seconds * 12)
             var next = (zoom: zoom + (goal.zoom - zoom) * k, turn: turn + (goal.turn - turn) * Float(k))
@@ -404,11 +421,17 @@ final class BoardScene {
         let u = Float(min(max(progress, 0), 1))
         let e = u * u * (3 - 2 * u)
         let start = position(of: from.position), end = position(of: to.position)
-        let moving = from.position != to.position
-        var place = start + (end - start) * e
+        let place = start + (end - start) * e
         let ground = place.y
-        if moving { place.y += sin(.pi * e) * 0.12 }
         for follower in followers { follower(from, to, e) }
+        if u < 1 && (from.position != to.position || from.heading != to.heading) {
+            lastMoved = clock
+            if !isWalking {
+                walk?.blendFactor = 1
+                walk?.play()
+                isWalking = true
+            }
+        }
         courier.simdPosition = place
         let angle = -Float(from.heading) * .pi / 2 + (-Float(to.heading) + Float(from.heading)) * .pi / 2 * e
         courier.simdEulerAngles = SIMD3(0, angle, 0)
