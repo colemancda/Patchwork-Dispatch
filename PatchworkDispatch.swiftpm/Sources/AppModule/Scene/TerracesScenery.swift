@@ -7,6 +7,7 @@ extension BoardScene {
     func buildTerraces() {
         let cliff = addModel("canal-cliff-flush-fit-v2", at: .zero)
         cliff.simdScale = SIMD3(repeating: 1.62)
+        addSluiceFall(scale: 1.62)
 
         let tread = painted(PaintedTextures.tread, key: "tread", roughness: 0.9)
         let riser = painted(PaintedTextures.riser, key: "riser", roughness: 0.95)
