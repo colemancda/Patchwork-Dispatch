@@ -47,6 +47,7 @@ final class BoardScene {
         case .crates: buildCrates()
         case .cascade: buildCascade()
         case .mill: buildMill()
+        case .maze: buildMaze()
         }
         addSocket()
         addBattery()
@@ -117,12 +118,14 @@ final class BoardScene {
 
     /// Fits the board into `board`, a rectangle within a view of `viewSize` points: the board's span
     /// fills the rectangle's shorter side and sits at its centre, though the view draws around it.
-    /// On a phone held upright the 8×8 boards are framed tighter, as in the web build.
+    /// On a phone held upright the larger boards are framed tighter, as in the web build.
     func frame(viewSize: CGSize, board: CGRect, uprightPhone: Bool = false) {
         guard viewSize.width > 0, viewSize.height > 0, board.width > 0, board.height > 0 else { return }
         lastFrame = (viewSize, board, uprightPhone)
         let tight = isLarge && uprightPhone
-        let span = isLarge ? (tight ? 10.2 : 13.4) : 8.7
+        // Boards wider than 8 tiles widen the 8×8 framing to match.
+        let grow = max(1, Float(level.width) / 8)
+        let span = isLarge ? CGFloat((tight ? 10.2 : 13.4) * grow) : 8.7
         let pointsPerMetre = max(1, min(board.width / span, board.height / span)) * zoom
         let metresPerPoint = Float(1 / pointsPerMetre)
         cameraNode.camera?.orthographicScale = Double(viewSize.height) / pointsPerMetre / 2
@@ -190,8 +193,8 @@ final class BoardScene {
         addGardenWaterfall()
     }
 
-    /// Garden Workshop's and Windmill Steps' ground: turf and path tiles at one height. A `#` tile is
-    /// a raised grass block in the garden and a hedge in the meadow.
+    /// Garden Workshop's, Windmill Steps' and Hedge Maze's ground: turf and path tiles at one height.
+    /// A `#` tile is a raised grass block in the garden and a hedge elsewhere.
     func buildMeadowGround() {
         for z in 0..<level.depth {
             for x in 0..<level.width {
@@ -206,7 +209,7 @@ final class BoardScene {
                 } else {
                     addGrass(at: point, centre: centre)
                 }
-                if tile == "#" && level.id == .meadow {
+                if tile == "#" && level.id != .garden {
                     addModel("meadow-hedge-fit", at: centre)
                 } else if tile == "#" {
                     // A raised tile: a smaller grass block standing on the grass.
