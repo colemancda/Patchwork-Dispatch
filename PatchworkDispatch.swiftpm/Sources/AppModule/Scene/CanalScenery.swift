@@ -1,0 +1,99 @@
+import Rules
+import SceneKit
+import UIKit
+
+extension BoardScene {
+    /// Canal Crossing: rock terraces either side of a canal, stairs, the arch, and a drawbridge the
+    /// lever lowers.
+    func buildCanal() {
+        // The fitted cliff is authored around the board, so its origin is the world's.
+        addModel("canal-cliff-flush-fit-v2", at: .zero)
+        let canalX = worldX(2)
+        addBox(materials: [material(BoardScene.water, roughness: 0.4)], size: SIMD3(0.985, 0.08, 3.95),
+               at: SIMD3(canalX, -0.26, -0.525))
+        // The cliff's carved sluice is narrow, so the canal tapers into it before the edge.
+        addSpout(from: 1.35)
+
+        let tread = painted(PaintedTextures.tread, key: "tread", roughness: 0.9)
+        let riser = painted(PaintedTextures.riser, key: "riser", roughness: 0.95)
+        let flank = painted(PaintedTextures.wall, key: "rock", roughness: 0.92)
+        for z in 0..<level.depth {
+            for x in 0..<level.width {
+                let point = Point(x, z)
+                guard let tile = level.tile(at: point), tile != "~", tile != "b" else { continue }
+                let y = Float(level.height(at: point))
+                let (px, pz) = (worldX(x), worldZ(z))
+                switch tile {
+                case "s":
+                    // Five slabs, the tallest at the back, climbing toward the upper terrace.
+                    for i in 0..<5 {
+                        let h = 0.99 - Float(i) * 0.22
+                        addBox(materials: [riser, flank, riser, flank, tread, tread], size: SIMD3(0.96, h + 0.6, 0.2),
+                               at: SIMD3(px, (h - 0.6) / 2, pz - 0.4 + Float(i) * 0.2))
+                    }
+                    continue
+                case "a":
+                    addModel("canal-arch-fit", at: SIMD3(px, 0, pz))
+                default:
+                    addWallBlock(at: point, top: y - 0.16)
+                }
+                addSurfaceTile(at: point, top: y)
+            }
+        }
+        // Foam streaks drifting along the canal.
+        for z in [1, 3] {
+            for dx: Float in [-0.29, 0.24] {
+                addBox(color: 0x94D6D8, size: SIMD3(0.035, 0.008, 0.34),
+                       at: SIMD3(canalX + dx, -0.216, worldZ(z) + (dx > 0 ? 0.17 : -0.20)))
+            }
+        }
+        addDrawbridge(across: canalX)
+        if let lever = level.lever { addLever(at: lever) }
+    }
+
+    /// The deck hinges on the west bank and swings down across the canal.
+    private func addDrawbridge(across canalX: Float) {
+        let hinge = SCNNode()
+        hinge.simdPosition = SIMD3(canalX - 0.49, -0.04, worldZ(2))
+        scene.rootNode.addChildNode(hinge)
+        addModel("canal-drawbridge-fit", at: .zero, in: hinge)
+        followers.append { from, to, e in
+            hinge.simdEulerAngles.z = 1.38 * (1 - BoardScene.bridge(from, to, e))
+        }
+    }
+
+    /// The lever on its plinth, and a lamp that turns from red to green as the bridge comes down.
+    private func addLever(at point: Point) {
+        let (lx, lz) = (worldX(point.x), worldZ(point.z))
+        addBox(color: 0x675D4A, size: SIMD3(0.32, 0.10, 0.31), at: SIMD3(lx - 0.23, 0.056, lz - 0.26))
+        let handle = SCNNode()
+        handle.simdPosition = SIMD3(lx - 0.23, 0.116, lz - 0.26)
+        scene.rootNode.addChildNode(handle)
+        addBox(color: 0x41484A, size: SIMD3(0.055, 0.25, 0.055), at: SIMD3(0, 0.10, 0), in: handle)
+        addBox(color: 0xD98B5A, size: SIMD3(0.13, 0.10, 0.12), at: SIMD3(0, 0.25, 0), in: handle)
+
+        let bulb = SCNSphere(radius: 0.064)
+        bulb.segmentCount = 12
+        let glass = SCNMaterial()
+        glass.lightingModel = .physicallyBased
+        glass.roughness.contents = 0.87
+        glass.metalness.contents = 0
+        bulb.firstMaterial = glass
+        let lamp = SCNNode(geometry: bulb)
+        lamp.simdPosition = SIMD3(lx - 0.07, 0.085, lz - 0.29)
+        scene.rootNode.addChildNode(lamp)
+
+        let raised = UIColor(hex: 0xD5573D), lowered = UIColor(hex: 0x78C25F)
+        followers.append { from, to, e in
+            let down = BoardScene.bridge(from, to, e)
+            handle.simdEulerAngles.z = -0.43 + 0.87 * down
+            glass.diffuse.contents = raised.mix(lowered, CGFloat(down))
+        }
+    }
+
+    /// How far down the drawbridge is, 0 raised to 1 lowered, partway through a step.
+    private static func bridge(_ from: SimState, _ to: SimState, _ e: Float) -> Float {
+        let start: Float = from.bridgeDown ? 1 : 0, end: Float = to.bridgeDown ? 1 : 0
+        return start + (end - start) * e
+    }
+}
