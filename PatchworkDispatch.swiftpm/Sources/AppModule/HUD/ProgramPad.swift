@@ -102,6 +102,7 @@ struct ProgramPad: View {
         case .stitch: Theme.stitchCard
         case .useLever: Theme.leverCard
         case .ifBridgeUp, .endIf: Theme.ifCard
+        case .whileClear, .endWhile: Theme.whileCard
         default: Theme.paletteButton
         }
     }
@@ -111,6 +112,7 @@ struct ProgramPad: View {
         case .loop, .endLoop: Theme.loopBorder
         case .stitch: Theme.stitchBorder
         case .ifBridgeUp, .endIf: Theme.ifBorder
+        case .whileClear, .endWhile: Theme.whileBorder
         default: Theme.buttonBorder
         }
     }
@@ -202,10 +204,10 @@ struct QueueBox: View {
         let selected = game.isSelected(queue, index)
         let fill: Color = current ? Theme.current
             : command.isLoopCard ? Theme.loopCard : command == .stitch ? Theme.stitchCard
-            : command.isIfCard ? Theme.ifCard : Theme.button
+            : command.isIfCard ? Theme.ifCard : command.isWhileCard ? Theme.whileCard : Theme.button
         let border: Color = current ? Theme.currentBorder
             : command.isLoopCard ? Theme.loopBorder : command == .stitch ? Theme.stitchBorder
-            : command.isIfCard ? Theme.ifBorder : Theme.buttonBorder
+            : command.isIfCard ? Theme.ifBorder : command.isWhileCard ? Theme.whileBorder : Theme.buttonBorder
         return Button { game.tapCard(queue, index) } label: {
             CommandFace(command: command, label: command.label, iconSize: 15, labelSize: 10)
                 .padding(.top, 5)
