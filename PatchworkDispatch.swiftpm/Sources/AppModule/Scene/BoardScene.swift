@@ -293,9 +293,9 @@ final class BoardScene {
             player.animation.repeatCount = .infinity
             player.animation.isRemovedOnCompletion = false
             player.animation.blendInDuration = 0.15
-            // One 1.04 s cycle is two strides; a step takes 0.32 s, so play it fast enough for a
-            // stride a tile.
-            player.speed = 1.6
+            // Meshy's cycle at its own pace (1.04 s for two strides); faster, the legs outrun the
+            // courier's 0.32 s steps, which ease in and out of every tile.
+            player.speed = 1.0
             player.stop()
             walk = player
             stop.pointee = true
