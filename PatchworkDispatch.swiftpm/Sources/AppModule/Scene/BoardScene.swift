@@ -77,6 +77,28 @@ final class BoardScene {
     static let zoomRange = 0.7...2.5
     private var lastFrame: (viewSize: CGSize, board: CGRect, uprightPhone: Bool)?
 
+    /// Where an eased turn or zoom is heading, while one is under way.
+    private var goal: (zoom: Double, turn: Float)?
+
+    /// Eases the view to `zoom` and `turn` over the next few frames.
+    func ease(zoom: Double, turn: Float) {
+        goal = (zoom, turn)
+    }
+
+    /// Settles a turn the player let go of on the nearest quarter turn, which keeps the view isometric.
+    /// A twist of 15° or more turns at least one quarter that way, so a short twist still counts.
+    func settleTurn(from start: Float, by twist: Float) {
+        let quarter = Float.pi / 2
+        var steps = (twist / quarter).rounded()
+        if steps == 0 && abs(twist) >= .pi / 12 { steps = twist > 0 ? 1 : -1 }
+        ease(zoom: zoom, turn: ((start / quarter).rounded() + steps) * quarter)
+    }
+
+    /// Stops an eased turn or zoom where it is, when the player takes hold again.
+    func holdView() {
+        goal = nil
+    }
+
     /// Zooms and turns the view, keeping the board's centre where it is.
     func look(zoom: Double, turn: Float) {
         self.zoom = min(max(zoom, BoardScene.zoomRange.lowerBound), BoardScene.zoomRange.upperBound)
@@ -95,11 +117,15 @@ final class BoardScene {
         let pointsPerMetre = max(1, min(board.width / span, board.height / span)) * zoom
         let metresPerPoint = Float(1 / pointsPerMetre)
         cameraNode.camera?.orthographicScale = Double(viewSize.height) / pointsPerMetre / 2
-        // The camera circles the board's upright axis as the player turns it.
-        let home = SIMD3<Float>(8, 6.4, 8)
-        let (s, c) = (sin(turn), cos(turn))
-        cameraNode.simdPosition = SIMD3(home.x * c + home.z * s, home.y, home.z * c - home.x * s)
-        cameraNode.simdLook(at: SIMD3(0, isLarge ? (tight ? -0.7 : -2.6) : -1.6, 0))
+        // Aim from the home corner, then carry the camera round the board's upright axis as the
+        // player turns it. The world's up is given explicitly: by default SceneKit aims with the
+        // camera's own up, so a camera turned once would keep any tilt from then on.
+        cameraNode.simdPosition = SIMD3(8, 6.4, 8)
+        cameraNode.simdLook(at: SIMD3(0, isLarge ? (tight ? -0.7 : -2.6) : -1.6, 0),
+                            up: SIMD3(0, 1, 0), localFront: SCNNode.simdLocalFront)
+        let spin = simd_quatf(angle: turn, axis: SIMD3(0, 1, 0))
+        cameraNode.simdPosition = spin.act(cameraNode.simdPosition)
+        cameraNode.simdOrientation = spin * cameraNode.simdOrientation
         // Shift the camera sideways so the board's centre lands on the rectangle's centre.
         let dx = Float(board.midX - viewSize.width / 2) * metresPerPoint
         let dy = Float(board.midY - viewSize.height / 2) * metresPerPoint
@@ -359,6 +385,15 @@ final class BoardScene {
 
     /// Advances scenery that moves on its own by `seconds`.
     func spin(by seconds: Double) {
+        if let goal {
+            let k = min(1, seconds * 12)
+            var next = (zoom: zoom + (goal.zoom - zoom) * k, turn: turn + (goal.turn - turn) * Float(k))
+            if abs(goal.turn - next.turn) < 0.002 && abs(goal.zoom - next.zoom) < 0.002 {
+                next = goal
+                self.goal = nil
+            }
+            look(zoom: next.zoom, turn: next.turn)
+        }
         for spinner in spinners { spinner(Float(seconds)) }
     }
 
