@@ -45,6 +45,7 @@ final class BoardScene {
         case .meadow: buildMeadow()
         case .terraces: buildTerraces()
         case .crates: buildCrates()
+        case .cascade: buildCascade()
         }
         addSocket()
         addBattery()
@@ -373,15 +374,18 @@ final class BoardScene {
                at: SIMD3(worldX(point.x), (top + bottom) / 2, worldZ(point.z)))
     }
 
-    /// The water that leaves the 5×5 island through the cliff's carved sluice: it tapers from a full
-    /// tile wide to the spout between `start` and the cliff's edge.
-    func addSpout(from start: Float) {
-        let x = worldX(2), y: Float = -0.219
-        let half: [Float] = [0.4925, 0.4925, 0.10, 0.10], zs: [Float] = [start, start + 0.1, 2.18, 2.5]
+    /// The water that leaves the island through the cliff's carved sluice: it tapers from a full
+    /// tile wide to the spout between `start` and the cliff's edge, on a cliff `scale` times the
+    /// 5×5 island's size, then falls down the cliff's face.
+    func addSpout(from start: Float, scale: Float = 1) {
+        let lip: Float = -0.219
+        let half: [Float] = [0.4925, 0.4925, 0.10 * scale, 0.10 * scale]
+        let zs: [Float] = [start, start + 0.1, 2.18 * scale, 2.5 * scale]
+        let ys: [Float] = [lip, lip, lip * (scale + 1) / 2, lip * scale]
         var points: [SCNVector3] = []
         for i in 0..<4 {
-            points.append(SCNVector3(x - half[i], y, zs[i]))
-            points.append(SCNVector3(x + half[i], y, zs[i]))
+            points.append(SCNVector3(-half[i], ys[i], zs[i]))
+            points.append(SCNVector3(half[i], ys[i], zs[i]))
         }
         let indices: [Int32] = [0, 2, 1, 1, 2, 3, 2, 4, 3, 3, 4, 5, 4, 6, 5, 5, 6, 7]
         let normals = Array(repeating: SCNVector3(0, 1, 0), count: points.count)
@@ -395,7 +399,7 @@ final class BoardScene {
         water.isDoubleSided = true
         geometry.materials = [water]
         scene.rootNode.addChildNode(SCNNode(geometry: geometry))
-        addSluiceFall()
+        addSluiceFall(scale: scale)
     }
 
     static let water: UInt32 = 0x399EB5
