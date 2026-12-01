@@ -127,8 +127,11 @@ struct ProgramPad: View {
                 .disabled(!game.canStep)
             Button("↺ Reset") { game.reset() }
                 .buttonStyle(PadButtonStyle(fill: Theme.reset))
+            #if DEBUG
+            // A shortcut for testing; players solve each level themselves.
             Button("✦ Solve") { game.solve() }
                 .buttonStyle(PadButtonStyle(fill: Theme.solve, border: Theme.solveBorder))
+            #endif
         }
     }
 }
