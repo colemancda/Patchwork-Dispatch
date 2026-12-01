@@ -29,6 +29,22 @@ final class ModelLibrary {
         return copy
     }
 
+    /// A model loaded afresh from its file, for one with a skeleton and animations: a clone would
+    /// share its prototype's skeleton.
+    func animatedNode(_ name: String) -> SCNNode {
+        let holder = SCNNode()
+        holder.name = name
+        if let url = Bundle.main.url(forResource: name, withExtension: "usdz", subdirectory: "Models"),
+           let scene = try? SCNScene(url: url) {
+            for child in scene.rootNode.childNodes {
+                holder.addChildNode(child)
+            }
+        } else {
+            assertionFailure("Missing model \(name)")
+        }
+        return holder
+    }
+
     /// The model's bounding box, in its own coordinates.
     func bounds(_ name: String) -> (min: SIMD3<Float>, max: SIMD3<Float>) {
         let (low, high) = prototype(name).boundingBox
