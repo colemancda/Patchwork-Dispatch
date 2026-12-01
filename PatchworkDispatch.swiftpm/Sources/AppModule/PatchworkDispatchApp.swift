@@ -10,13 +10,14 @@ struct PatchworkDispatchApp: App {
     }
 }
 
-/// Shows one level at a time, starting with Garden Workshop, and swaps in another when its link is
-/// tapped. Launch with `-PDLevel canal` (or another level's id) to start elsewhere.
+/// Shows one level at a time, starting where the player left off (Garden Workshop the first time),
+/// and swaps in another when its link is tapped. Launch with `-PDLevel canal` (or another level's id)
+/// to start elsewhere.
 struct LevelSwitcher: View {
-    @State private var level = UserDefaults.standard.string(forKey: "PDLevel").flatMap(Level.ID.init(rawValue:)) ?? .garden
+    @State private var progress = SavedProgress.shared
 
     var body: some View {
-        GameView(level: .level(level)) { level = $0 }
-            .id(level)
+        GameView(level: .level(progress.level)) { progress.level = $0 }
+            .id(progress.level)
     }
 }
