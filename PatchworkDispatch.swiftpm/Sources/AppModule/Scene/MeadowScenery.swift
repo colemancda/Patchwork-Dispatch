@@ -7,7 +7,7 @@ extension BoardScene {
     func buildMeadow() {
         addModel("canal-cliff-flush-fit-v2", at: .zero)
         // The stream tile sits at the front of the island and narrows into the cliff's spout.
-        addBox(materials: [material(BoardScene.water, roughness: 0.4)], size: SIMD3(0.985, 0.08, 0.2),
+        addBox(materials: [waterMaterial(BoardScene.water, flow: BoardScene.canalFlow)], size: SIMD3(0.985, 0.08, 0.2),
                at: SIMD3(worldX(2), -0.26, 1.6))
         addSpout(from: 1.6)
         buildMeadowGround()
