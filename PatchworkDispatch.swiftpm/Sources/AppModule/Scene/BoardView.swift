@@ -24,14 +24,16 @@ struct BoardView: UIViewRepresentable {
         view.backgroundColor = BoardScene.sky
         view.antialiasingMode = .multisampling4X
         view.isPlaying = true
-        // Pinch zooms and a two-finger twist turns the board; a double tap puts the view back.
-        // There is deliberately no panning or one-finger dragging.
+        // Pinch zooms; a one-finger drag sideways or a two-finger twist turns the board; a double tap
+        // puts the view back. There is deliberately no panning.
         view.allowsCameraControl = false
         let pinch = UIPinchGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.pinched(_:)))
         let twist = UIRotationGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.twisted(_:)))
         let reset = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.doubleTapped(_:)))
         reset.numberOfTapsRequired = 2
-        for recognizer in [pinch, twist, reset] as [UIGestureRecognizer] {
+        let drag = UIPanGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.dragged(_:)))
+        drag.maximumNumberOfTouches = 1
+        for recognizer in [pinch, twist, reset, drag] as [UIGestureRecognizer] {
             recognizer.delegate = context.coordinator
             view.addGestureRecognizer(recognizer)
         }
@@ -88,6 +90,24 @@ struct BoardView: UIViewRepresentable {
                 board.settleTurn(from: startTurn, by: Float(twist.rotation))
             default:
                 board.look(zoom: board.zoom, turn: startTurn + Float(twist.rotation))
+            }
+        }
+
+        /// How far a finger drags sideways to turn the board a quarter.
+        private let pointsPerQuarter: CGFloat = 180
+
+        @objc func dragged(_ drag: UIPanGestureRecognizer) {
+            if drag.state == .began { board.holdView(); startTurn = board.turn }
+            let view = drag.view
+            // Dragging right carries the board's front to the right, so the camera circles the other way.
+            let angle = { (dx: CGFloat) in -Float(dx / self.pointsPerQuarter) * .pi / 2 }
+            switch drag.state {
+            case .ended, .cancelled, .failed:
+                // A flick carries on a little, so a quick swipe turns the board even when short.
+                let flung = drag.translation(in: view).x + drag.velocity(in: view).x * 0.12
+                board.settleTurn(from: startTurn, by: angle(flung))
+            default:
+                board.look(zoom: board.zoom, turn: startTurn + angle(drag.translation(in: view).x))
             }
         }
 
