@@ -42,6 +42,24 @@ struct LevelTests {
         #expect(terraces.stair(at: Point(3, 5)) == Level.Stair(rises: .west, low: 1))
         #expect(terraces.stair(at: Point(1, 3)) == Level.Stair(rises: .north, low: 2))
         #expect(Level.garden.height(at: Point(1, 1)) == 0)
+        let cascade = Level.cascade
+        #expect(cascade.stair(at: Point(1, 4)) == Level.Stair(rises: .north, low: 0))
+        #expect(cascade.stair(at: Point(5, 2)) == Level.Stair(rises: .north, low: 1))
+        #expect(cascade.height(at: Point(3, 3)) == Level.terraceRise)
+        #expect(cascade.terrace(at: Point(3, 0)) == 2)
+    }
+
+    @Test("Cascade Falls' stream is crossed only on the footbridge")
+    func stream() {
+        let cascade = Level.cascade
+        var state = SimState(level: cascade)
+        state.position = Point(2, 5)
+        state.heading = Direction.east.rawValue
+        let wet = cascade.execute(.move, in: state)
+        #expect(wet.result == .blocked)
+        #expect(wet.message == "The stream blocks the way. Cross on the footbridge.")
+        state.position = Point(2, 3)
+        #expect(cascade.execute(.move, in: state).position == Point(3, 3))
     }
 }
 
