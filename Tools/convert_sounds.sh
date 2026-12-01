@@ -6,8 +6,8 @@
 # Run from the repository root; needs ffmpeg. The sources:
 #   - Kenney's UI Audio pack (kenney_ui-audio/Audio), CC0, from kenney.nl.
 #   - Kenney's donation pack's sound previews ("Kenney Donation version 1b/Sounds previews"), CC0.
-#   - "Funky Gameplay" (looping Ogg) by Eric Matyas, soundimage.org/action, which must be credited
-#     in the game: the app's Credits sheet does.
+#   - "Ballooning" (Ballooning_Looping.mp3) by Eric Matyas, soundimage.org/quiet-peaceful-mellow,
+#     which must be credited: the app's page in the Settings app does.
 set -eu
 
 ui=$1
@@ -34,5 +34,5 @@ tap $ui/click1.ogg
 EOF
 
 # The music stays in stereo, at a higher rate.
-ffmpeg -nostdin -loglevel error -y -i "$music/Funky-Gameplay_Looping.ogg" -ar 44100 -c:a aac -b:a 128k "$out/music.m4a"
-echo "music.m4a  <-  $music/Funky-Gameplay_Looping.ogg"
+ffmpeg -nostdin -loglevel error -y -i "$music/Ballooning_Looping.mp3" -ar 44100 -c:a aac -b:a 128k "$out/music.m4a"
+echo "music.m4a  <-  $music/Ballooning_Looping.mp3"
