@@ -308,3 +308,50 @@ struct MillTests {
         #expect(Command.endIf.key == "endif")
     }
 }
+
+@Suite("Hedge Maze")
+struct MazeTests {
+    let maze = Level.maze
+
+    @Test("The spiral runs from the corner to the socket in the middle")
+    func board() {
+        #expect(maze.width == 10 && maze.depth == 10)
+        #expect(maze.socket == Point(5, 4))
+        #expect(maze.tile(at: Point(6, 6)) == "w")
+        #expect(maze.path.count == 59)
+    }
+
+    @Test("A While card moves until the way ahead is blocked")
+    func whileRuns() throws {
+        let steps = try Program(main: .init(keys: "while move endwhile right")).steps(for: maze)
+        #expect(steps.map(\.command.key) == Array(repeating: "move", count: 9) + ["right"])
+        #expect(steps.map(\.card) == Array(repeating: 1, count: 9) + [3])
+    }
+
+    @Test("A While whose cards never block stops after its limit")
+    func whileLimit() throws {
+        // Facing north the way is clear; one turn faces the hedge to the east, and the While ends.
+        let steps = try Program(main: .init(keys: "while right endwhile")).steps(for: maze)
+        #expect(steps.map(\.command) == [.turnRight])
+        let spinning = try Program(main: .init(keys: "move while right right right right endwhile"))
+            .steps(for: maze)
+        #expect(spinning.count == 1 + 4 * Program.whileLimit)
+    }
+
+    @Test("Counting the straights does not fit in the queue")
+    func needsWhile() {
+        #expect(maze.solution.main.contains(.whileClear))
+        #expect(maze.solution.main.count == maze.limit)
+    }
+
+    @Test("While problems", arguments: [
+        ("while move", "Every While needs an End while after it."),
+        ("endwhile", "End while needs a While card before it."),
+        ("while while endwhile endwhile", "A While cannot sit inside another While."),
+        ("loop2 while endloop endwhile", "Close the While with End while before End loop."),
+        ("while loop2 endwhile endloop", "Close the loop with End loop before End while."),
+    ])
+    func whileProblems(keys: String, message: String) {
+        #expect(Program(main: .init(keys: keys)).problem(for: maze) == message)
+    }
+}
