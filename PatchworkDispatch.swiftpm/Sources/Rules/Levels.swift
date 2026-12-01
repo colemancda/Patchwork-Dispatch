@@ -1,0 +1,133 @@
+extension Level {
+    /// Every level, in the order the game offers them.
+    public static let all: [Level] = [.garden, .canal, .meadow, .terraces, .crates]
+
+    public static func level(_ id: ID) -> Level {
+        all.first { $0.id == id }!
+    }
+
+    static let basicPalette: [Command] = [.move, .turnLeft, .turnRight, .pickUp, .drop]
+    static let loopPalette = basicPalette + [.loop(times: Command.loopTimes.lowerBound), .endLoop]
+
+    public static let garden = Level(
+        id: .garden,
+        name: "Garden Workshop",
+        title: "First delivery",
+        goal: "Pick up the amber cell and drop it on the teal socket.",
+        rows: board(".....", ".##..", ".....", "....."),
+        start: Point(0, 2), facing: .east,
+        cell: Point(2, 2), socket: Point(2, 0),
+        lever: nil, crates: [], hedges: [],
+        path: points("0,2 1,2 2,2 3,2 3,1 3,0 2,0"),
+        palette: basicPalette,
+        limit: 40, routineLimit: nil,
+        solution: Program(main: .init(keys: "move move pick move left move move left move drop"))
+    )
+
+    public static let canal: Level = {
+        let rows = board("uuauu", "..~.s", ".lb..", "..~..", "..~..")
+        // The terraces, the arch, the lever tile and the low path to the bridge are paved.
+        var path = Set<Point>()
+        for (z, row) in rows.enumerated() {
+            for (x, token) in row.enumerated() where "ual".contains(token)
+                || (z == 3 && x < 2) || (z == 2 && x >= 3) || (z == 1 && x == 4) {
+                path.insert(Point(x, z))
+            }
+        }
+        return Level(
+            id: .canal,
+            name: "Canal Crossing",
+            title: "Across the canal",
+            goal: "Pick up the cell, use the lever, and deliver across the canal.",
+            rows: rows,
+            start: Point(0, 3), facing: .east,
+            cell: Point(1, 3), socket: Point(3, 0),
+            lever: Point(1, 2), crates: [], hedges: [],
+            path: path,
+            palette: basicPalette + [.useLever],
+            limit: 40, routineLimit: nil,
+            solution: Program(main: .init(keys: "move pick left move right lever move move move left move move left move drop"))
+        )
+    }()
+
+    public static let meadow = Level(
+        id: .meadow,
+        name: "Windmill Steps",
+        title: "Up the steps",
+        goal: "Pick up the cell and climb the stepping stones to the socket. The queue holds 12 cards, so use a loop.",
+        rows: board("w###.", "###..", "##..#", "#..##", "..~##"),
+        start: Point(0, 4), facing: .east,
+        cell: Point(1, 4), socket: Point(4, 0),
+        lever: nil, crates: [], hedges: [],
+        path: points("0,4 1,4 1,3 2,3 2,2 3,2 3,1 4,1 4,0"),
+        palette: loopPalette,
+        limit: 12, routineLimit: nil,
+        solution: Program(main: .init(keys: "move pick loop3 left move right move endloop left move drop"))
+    )
+
+    public static let terraces: Level = {
+        // Four terrace levels, highest at the back left, with three flights of stairs.
+        let stairs: [Point: Character] = [Point(5, 5): "n", Point(3, 5): "w", Point(1, 3): "n"]
+        let rows: [[Character]] = (0..<8).map { z in
+            (0..<8).map { x in
+                if let stair = stairs[Point(x, z)] { return stair }
+                let level = z >= 6 ? 0 : x >= 4 ? 1 : z >= 3 ? 2 : 3
+                return Character(String(level))
+            }
+        }
+        return Level(
+            id: .terraces,
+            name: "Stitch Terraces",
+            title: "Up the terraces",
+            goal: "Climb three flights of stairs. The main queue holds 9 cards, so record the climb once as a Stitch routine and call it.",
+            rows: rows,
+            start: Point(7, 7), facing: .west,
+            cell: Point(6, 7), socket: Point(1, 2),
+            lever: nil, crates: [],
+            hedges: points("7,6 4,7 0,7 7,3 6,0 3,3 0,4 3,0 4,2"),
+            path: points("7,7 6,7 6,6 5,6 5,5 5,4 4,4 4,5 3,5 2,5 2,4 1,4 1,3 1,2"),
+            palette: loopPalette + [.stitch],
+            limit: 9, routineLimit: 6,
+            solution: Program(
+                main: .init(keys: "move pick right stitch left stitch right stitch drop"),
+                routine: .init(keys: "move left move right move move")
+            )
+        )
+    }()
+
+    public static let crates = Level(
+        id: .crates,
+        name: "Crate Quay",
+        title: "Fill the channel",
+        goal: "Push crates into the water to build a bridge. Crates can be pushed, never pulled.",
+        rows: board(
+            ".#....#.",
+            "#...#..#",
+            "#...#.#.",
+            "~~~~~~~~",
+            "~~~~~~~~",
+            "....#.#.",
+            ".....#..",
+            "#.....#."
+        ),
+        start: Point(3, 7), facing: .north,
+        cell: Point(2, 5), socket: Point(3, 1),
+        lever: nil, crates: [Point(3, 6), Point(1, 6)], hedges: [],
+        path: points("3,7 3,6 3,5 2,5 1,5 0,5 0,6 1,6 2,6 2,7 3,3 3,2 3,1"),
+        palette: basicPalette,
+        limit: 26, routineLimit: nil,
+        solution: Program(main: .init(keys: "move move left move pick move move left move left move move right move left move left move move move move move move drop"))
+    )
+
+    private static func board(_ rows: String...) -> [[Character]] {
+        rows.map(Array.init)
+    }
+
+    /// Points from space-separated "x,z" pairs.
+    private static func points(_ list: String) -> Set<Point> {
+        Set(list.split(separator: " ").map { pair in
+            let parts = pair.split(separator: ",").map { Int($0)! }
+            return Point(parts[0], parts[1])
+        })
+    }
+}
