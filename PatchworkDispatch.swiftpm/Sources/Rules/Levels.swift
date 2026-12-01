@@ -1,6 +1,6 @@
 extension Level {
     /// Every level, in the order the game offers them.
-    public static let all: [Level] = [.garden, .canal, .meadow, .terraces, .crates, .cascade]
+    public static let all: [Level] = [.garden, .canal, .meadow, .terraces, .crates, .cascade, .mill]
 
     public static func level(_ id: ID) -> Level {
         all.first { $0.id == id }!
@@ -142,6 +142,33 @@ extension Level {
         limit: 20, routineLimit: nil,
         solution: Program(main: .init(keys: "move pick right move left move move right move move move move left move move move drop"))
     )
+
+    public static let mill: Level = {
+        var level = Level(
+            id: .mill,
+            name: "Windmill Bridges",
+            title: "If the bridge is up",
+            goal: "The windmill raises different bridges each run, and a lever raises a lowered bridge. Pull it only if the bridge is up.",
+            rows: board(
+                ".~#~.~w",
+                ".~.~#~.",
+                "lb.~.~.",
+                ".~.~.~#",
+                ".~lb.~.",
+                "#~.~.~.",
+                ".~#~lb."
+            ),
+            start: Point(0, 0), facing: .south,
+            cell: Point(0, 0), socket: Point(6, 6),
+            lever: nil, crates: [], hedges: [],
+            path: points("0,0 0,1 0,2 1,2 2,2 2,3 2,4 3,4 4,4 4,5 4,6 5,6 6,6"),
+            palette: loopPalette + [.useLever, .ifBridgeUp, .endIf],
+            limit: 13, routineLimit: nil,
+            solution: Program(main: .init(keys: "pick loop3 move move left ifup lever endif move move right endloop drop"))
+        )
+        level.bridgeLevers = [Point(0, 2): Point(1, 2), Point(2, 4): Point(3, 4), Point(4, 6): Point(5, 6)]
+        return level
+    }()
 
     private static func board(_ rows: String...) -> [[Character]] {
         rows.map(Array.init)
