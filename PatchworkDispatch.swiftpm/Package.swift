@@ -48,7 +48,9 @@ let package = Package(
                 .copy("Resources/Models"),
                 .copy("Resources/Sounds"),
                 // The credits, on the app's page in the Settings app.
-                .copy("Settings.bundle")
+                .copy("Settings.bundle"),
+                // Why the app reads user defaults, as the App Store requires: the saved progress.
+                .copy("PrivacyInfo.xcprivacy")
             ]
         ),
         .testTarget(
