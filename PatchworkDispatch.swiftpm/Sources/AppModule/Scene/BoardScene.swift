@@ -1,6 +1,10 @@
 import SceneKit
 import Rules
+#if canImport(UIKit)
 import UIKit
+#else
+import Foundation
+#endif
 
 /// The 3D board for one level: terrain, the power cell, the socket and the courier, seen from a
 /// fixed orthographic camera. Distances are metres; one board tile is one metre.
