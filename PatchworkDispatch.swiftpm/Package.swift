@@ -16,7 +16,7 @@ let package = Package(
         .iOSApplication(
             name: "Patchwork Dispatch",
             targets: ["AppModule"],
-            bundleIdentifier: "com.alseycmiller.PatchworkDispatch",
+            bundleIdentifier: "com.colemancda.PatchworkDispatch",
             teamIdentifier: "4W79SG34MW",
             displayVersion: "1.0",
             bundleVersion: "1",
