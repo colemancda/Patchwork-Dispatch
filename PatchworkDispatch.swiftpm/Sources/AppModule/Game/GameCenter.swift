@@ -18,7 +18,7 @@ final class GameCenter {
 
     /// The achievement for solving `level`, as App Store Connect knows it.
     static func achievementID(for level: Level.ID) -> String {
-        "com.alseycmiller.PatchworkDispatch.solved.\(level.rawValue)"
+        "com.colemancda.PatchworkDispatch.solved.\(level.rawValue)"
     }
 
     /// Signs the player in, showing Game Center's sign-in sheet if it asks to, and then reports
