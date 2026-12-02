@@ -1,4 +1,8 @@
+#if canImport(UIKit)
 import UIKit
+#else
+import Foundation
+#endif
 
 /// The web build's canvas-painted textures, redrawn with Core Graphics from the same seeds, so the
 /// rock walls, stair paving and crates match.
@@ -192,12 +196,12 @@ enum PaintedTextures {
     }
 
     private static func ellipse(_ g: CGContext, _ x: CGFloat, _ y: CGFloat, _ rx: CGFloat, _ ry: CGFloat, rotation: CGFloat = 0) {
+        // The path isn't part of the saved state: it keeps the turn it was added with.
+        g.beginPath()
         g.saveGState()
         g.translateBy(x: x, y: y); g.rotate(by: rotation)
-        g.beginPath(); g.addEllipse(in: CGRect(x: -rx, y: -ry, width: rx * 2, height: ry * 2))
-        let path = g.path
+        g.addEllipse(in: CGRect(x: -rx, y: -ry, width: rx * 2, height: ry * 2))
         g.restoreGState()
-        if let path { g.beginPath(); g.addPath(path) }
     }
 
     private static func linearGradient(_ g: CGContext, colors: [(UInt32, CGFloat)], locations: [CGFloat],
