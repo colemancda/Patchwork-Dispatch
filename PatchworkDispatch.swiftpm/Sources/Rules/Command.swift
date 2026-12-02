@@ -13,6 +13,8 @@ public enum Command: Hashable, Sendable {
     case stitch
     /// Runs the cards up to the next `endIf` only when the bridge ahead of the courier is raised.
     case ifBridgeUp
+    /// Ends an If card's cards and starts those that run instead when the bridge ahead is down.
+    case otherwise
     case endIf
     /// Runs the cards up to the next `endWhile` again and again while the tile ahead is free to walk onto.
     case whileClear
@@ -34,6 +36,7 @@ public enum Command: Hashable, Sendable {
         case .endLoop: "⟲"
         case .stitch: "❖"
         case .ifBridgeUp: "?"
+        case .otherwise: "⑂"
         case .endIf: "⌟"
         case .whileClear: "↻"
         case .endWhile: "⤺"
@@ -53,6 +56,7 @@ public enum Command: Hashable, Sendable {
         case .endLoop: "End loop"
         case .stitch: "Stitch"
         case .ifBridgeUp: "If bridge up"
+        case .otherwise: "Else"
         case .endIf: "End if"
         case .whileClear: "While clear"
         case .endWhile: "End while"
@@ -73,7 +77,7 @@ public enum Command: Hashable, Sendable {
     }
 
     public var isIfCard: Bool {
-        self == .ifBridgeUp || self == .endIf
+        self == .ifBridgeUp || self == .otherwise || self == .endIf
     }
 
     public var isWhileCard: Bool {
@@ -91,7 +95,7 @@ public enum Command: Hashable, Sendable {
 
 extension Command: Codable, CustomStringConvertible {
     /// The command's name in the web build and in saves: move, left, right, pick, drop, lever,
-    /// loop2 … loop5, endloop, stitch, ifup, endif, while, endwhile.
+    /// loop2 … loop5, endloop, stitch, ifup, else, endif, while, endwhile.
     public var key: String {
         switch self {
         case .move: "move"
@@ -104,6 +108,7 @@ extension Command: Codable, CustomStringConvertible {
         case .endLoop: "endloop"
         case .stitch: "stitch"
         case .ifBridgeUp: "ifup"
+        case .otherwise: "else"
         case .endIf: "endif"
         case .whileClear: "while"
         case .endWhile: "endwhile"
@@ -121,6 +126,7 @@ extension Command: Codable, CustomStringConvertible {
         case "endloop": self = .endLoop
         case "stitch": self = .stitch
         case "ifup": self = .ifBridgeUp
+        case "else": self = .otherwise
         case "endif": self = .endIf
         case "while": self = .whileClear
         case "endwhile": self = .endWhile
