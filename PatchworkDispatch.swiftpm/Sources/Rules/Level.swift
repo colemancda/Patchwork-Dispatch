@@ -43,7 +43,8 @@ public struct Level: Identifiable, Sendable {
     public var bridgePairs: [[Point]] = []
     /// Tiles a hedge stands on (Stitch Terraces; other levels mark hedges in `rows`).
     public let hedges: Set<Point>
-    /// Tiles dressed as a paved path rather than grass. Scenery only.
+    /// Tiles paved as a path rather than grass. With stairs and bridges, the only tiles the courier
+    /// walks on.
     public let path: Set<Point>
     /// The cards the palette offers, in order.
     public let palette: [Command]
@@ -158,9 +159,31 @@ extension Direction {
 // MARK: - Movement
 
 extension Level {
+    /// What the courier is told when the tile ahead is grass or other ground off its walkways.
+    static let offPath = "Keep to the path, stairs and bridges."
+
+    /// Whether the courier may stand on `point`: a paved path tile, stairs, a bridge, or water a
+    /// sunken crate has filled.
+    public func isWalkway(_ point: Point, filled: Set<Point> = []) -> Bool {
+        if path.contains(point) || filled.contains(point) || stair(at: point) != nil { return true }
+        switch tile(at: point) {
+        // Drawbridges, the footbridge, and Canal Crossing's arch.
+        case "b", "a": return true
+        // Canal Crossing's stairs; on terraced levels `s` is a flight, found above.
+        case "s": return id == .canal
+        default: return false
+        }
+    }
+
     /// Why the courier cannot step from `from` to the neighbouring `to`, or nil when it can.
     /// Crate Quay's pushes are handled by the simulation, which can change the crates.
     func moveProblem(from: Point, to: Point, bridgeDown: Bool, raised: Set<Point> = []) -> String? {
+        if let problem = terrainProblem(from: from, to: to, bridgeDown: bridgeDown, raised: raised) { return problem }
+        return isWalkway(to) ? nil : Level.offPath
+    }
+
+    /// What in the terrain stops the step, before the courier's walkways are considered.
+    private func terrainProblem(from: Point, to: Point, bridgeDown: Bool, raised: Set<Point>) -> String? {
         switch id {
         case .garden, .meadow, .maze:
             switch tile(at: to) {
