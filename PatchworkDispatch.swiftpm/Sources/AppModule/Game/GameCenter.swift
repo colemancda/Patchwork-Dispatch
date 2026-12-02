@@ -1,3 +1,4 @@
+#if canImport(GameKit)
 import GameKit
 import Rules
 import UIKit
@@ -9,6 +10,9 @@ import UIKit
 @MainActor
 final class GameCenter {
     static let shared = GameCenter()
+
+    /// Whether there is a Game Center to show: not on Linux.
+    static let isAvailable = true
 
     /// Levels solved that Game Center has not yet been told about.
     private var pending: Set<Level.ID> = []
@@ -73,3 +77,4 @@ final class GameCenter {
         return top
     }
 }
+#endif
