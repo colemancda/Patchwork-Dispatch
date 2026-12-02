@@ -53,7 +53,7 @@ struct GameView: View {
             if game.run.state.result == .won { progress.markSolved(game.level.id) }
         }
         #if DEBUG
-        .task {
+        .task { @MainActor in
             // For checking playback without touch: launch with -PDSolve to play the solution.
             if ProcessInfo.processInfo.arguments.contains("-PDSolve") { game.solve() }
         }
@@ -135,14 +135,16 @@ struct MissionHeader: View {
                 }
             }
             Spacer(minLength: 0)
-            Button {
-                GameCenter.shared.showAchievements()
-            } label: {
-                Image(systemName: "trophy.fill")
-                    .frame(minWidth: compact ? 32 : 44, minHeight: compact ? 32 : 44)
-                    .contentShape(Rectangle())
+            if GameCenter.isAvailable {
+                Button {
+                    GameCenter.shared.showAchievements()
+                } label: {
+                    Image(systemName: "trophy.fill")
+                        .frame(minWidth: compact ? 32 : 44, minHeight: compact ? 32 : 44)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityLabel("Achievements")
             }
-            .accessibilityLabel("Achievements")
             Button {
                 sounds.isOn.toggle()
             } label: {
