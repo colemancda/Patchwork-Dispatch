@@ -13,9 +13,11 @@
 /// - Windmill Bridges: `.` meadow, `#` hedge, `w` windmill, `~` canal, `b` drawbridge, `l` the lever
 ///   that raises and lowers the drawbridge east of it.
 /// - Twin Bridges: as Windmill Bridges, with no levers; each canal's drawbridges come in pairs.
+/// - Millrace Falls: terraces and stairs as on Stitch Terraces, `~` a river that falls from terrace to
+///   terrace, `b` a drawbridge over it (in pairs, as on Twin Bridges), and `m` the windmill.
 public struct Level: Identifiable, Sendable {
     public enum ID: String, CaseIterable, Codable, Sendable {
-        case garden, canal, meadow, terraces, crates, cascade, mill, maze, twins
+        case garden, canal, meadow, terraces, crates, cascade, mill, maze, twins, falls
     }
 
     public let id: ID
@@ -94,7 +96,7 @@ extension Level {
     }
 
     /// Whether the board is built of terraces joined by stairs.
-    public var isTerraced: Bool { id == .terraces || id == .cascade }
+    public var isTerraced: Bool { id == .terraces || id == .cascade || id == .falls }
 
     /// The stairs at `point`, on a terraced level.
     public func stair(at point: Point) -> Stair? {
@@ -108,7 +110,7 @@ extension Level {
         switch id {
         case .canal:
             return Level.canalHeight(tile(at: point))
-        case .terraces, .cascade:
+        case .terraces, .cascade, .falls:
             guard tile(at: point) != nil else { return 0 }
             if let stair = stair(at: point) {
                 return Double(stair.low) * Level.terraceRise + Level.terraceRise / 2
@@ -119,13 +121,15 @@ extension Level {
         }
     }
 
-    /// The terrace level a tile stands on. On Cascade Falls the stream and its footbridge have no
-    /// digit of their own and take the level of the nearest terrace to their west.
+    /// The terrace level a tile stands on. Water, bridges and the windmill have no digit of their
+    /// own and take the level of the nearest terrace to their west, or else to their east.
     public func terrace(at point: Point) -> Int {
-        var x = point.x
-        while let token = tile(at: Point(x, point.z)) {
-            if let level = Int(String(token)) { return level }
-            x -= 1
+        for step in [-1, 1] {
+            var x = point.x
+            while let token = tile(at: Point(x, point.z)) {
+                if let level = Int(String(token)) { return level }
+                x += step
+            }
         }
         return 0
     }
@@ -174,9 +178,14 @@ extension Level {
             if (target == "s" || here == "s") && to.x != from.x { return "Approach the stairs from their ends." }
             if abs(Level.canalHeight(target) - Level.canalHeight(here)) > 0.56 { return "Use the stairs to change height." }
             return nil
-        case .terraces, .cascade:
+        case .terraces, .cascade, .falls:
             guard let target = tile(at: to) else { return "That move would go off the board." }
             if hedges.contains(to) { return "A hedge blocks the way." }
+            if id == .falls {
+                if target == "m" { return "The windmill blocks the way." }
+                if target == "~" { return "The river blocks the way. Cross on a bridge." }
+                if target == "b" && raised.contains(to) { return "The bridge is up. Cross by its twin." }
+            }
             if target == "~" { return "The stream blocks the way. Cross on the footbridge." }
             let dx = to.x - from.x, dz = to.z - from.z
             for point in [to, from] {
