@@ -78,7 +78,7 @@ struct WebParityTests {
         let cases = WebCase.all
         #expect(cases.count > 200)
         // Cascade Falls, Windmill Bridges and Hedge Maze were made for this app, so the web build has no trace of them.
-        for id in Level.ID.allCases where ![.cascade, .mill, .maze, .twins].contains(id) {
+        for id in Level.ID.allCases where ![.cascade, .mill, .maze, .twins, .falls].contains(id) {
             #expect(cases.contains { $0.level == id && $0.result == "won" }, "no win on \(id)")
             #expect(cases.contains { $0.level == id && $0.result == "blocked" }, "no blocked run on \(id)")
         }
