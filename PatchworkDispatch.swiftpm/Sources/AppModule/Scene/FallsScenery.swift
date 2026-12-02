@@ -6,8 +6,10 @@ extension BoardScene {
     /// stairs, and a river that rises by the windmill on the top terrace, falls over each terrace's
     /// edge, and pours out through the notch in the front of the island. Its drawbridges come in pairs.
     func buildFalls() {
-        // Sunk below the lowest river's water, which its flat top would otherwise cover.
-        addModel("meadow-cliff-falls-10", at: SIMD3(0, -0.2, 0))
+        // Sunk below the lowest river's water, which its flat top would otherwise cover, and a
+        // little larger than the board, so the board sits inset in it with a rim around.
+        let cliff = addModel("meadow-cliff-falls-10", at: BoardScene.fallsCliffOrigin)
+        cliff.simdScale = SIMD3(repeating: BoardScene.fallsCliffScale)
 
         let rise = Float(Level.terraceRise)
         let river = riverCourse()
@@ -67,15 +69,21 @@ extension BoardScene {
         }
     }
 
+    /// Where the cliff's origin goes, and how much larger than its modelled size it is drawn.
+    static let fallsCliffOrigin = SIMD3<Float>(0, -0.2, 0)
+    static let fallsCliffScale: Float = 1.04
+
     /// The river pouring from `lip`, the middle of its last tile's front edge at the water's
-    /// surface, over the edge and down the waterfall painted on the cliff, so the painted water
-    /// moves. The fall widens from the river to the painted stream, then follows its edges and the
-    /// front of its water, as measured from the model, a little in front so it is not hidden.
+    /// surface, over the edge and down the cliff's notch. The fall widens from the river to the
+    /// stream the cliff was modelled with (its faces since deleted, Tools/models.json), then
+    /// follows that stream's edges and front, as measured from the model and scaled with the cliff.
     private func addCliffFall(lip: SIMD3<Float>) {
         let lipRows = [(Float(0.005), Float(-0.03)), (-0.01, 0.004), (-0.08, 0.03)].map { y, z in
             FallRow(left: lip + SIMD3(-0.47, y, z), right: lip + SIMD3(0.47, y, z))
         }
-        // (height, left, right, front) in the island's metres; the cliff sits 0.2 below its origin.
+        let origin = BoardScene.fallsCliffOrigin, scale = BoardScene.fallsCliffScale
+        let place = { (point: SIMD3<Float>) in origin + (point - SIMD3(0, -0.2, 0)) * scale }
+        // (height, left, right, front) in metres, measured with the cliff unscaled at y -0.2.
         let painted: [(Float, Float, Float, Float)] = [
             (-0.50, -0.95, 0.92, 5.32), (-0.80, -0.90, 0.85, 5.50), (-1.10, -0.89, 0.83, 5.61),
             (-1.50, -0.90, 0.82, 5.74), (-2.00, -0.90, 0.82, 5.82), (-2.50, -0.90, 0.83, 5.88),
@@ -85,7 +93,7 @@ extension BoardScene {
         ]
         let fallRows = painted.enumerated().map { i, row in
             let (y, left, right, front) = row
-            return FallRow(left: SIMD3(left, y, front + 0.02), right: SIMD3(right, y, front + 0.02),
+            return FallRow(left: place(SIMD3(left, y, front)), right: place(SIMD3(right, y, front)),
                            opacity: i == painted.count - 1 ? 0 : (i >= painted.count - 3 ? 0.6 : 1))
         }
         addFall(lipRows + fallRows, outward: SIMD3(0, 0, 1))
