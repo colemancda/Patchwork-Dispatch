@@ -15,7 +15,11 @@ final class Sounds {
     }
 
     var isOn: Bool {
-        didSet { UserDefaults.standard.set(!isOn, forKey: "PDSoundOff") }
+        didSet {
+            UserDefaults.standard.set(!isOn, forKey: "PDSoundOff")
+            // Foundation on Linux keeps writes in memory until this, and loses them when the app quits.
+            UserDefaults.standard.synchronize()
+        }
     }
 
     private init() {
