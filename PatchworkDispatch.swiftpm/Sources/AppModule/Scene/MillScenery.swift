@@ -5,6 +5,7 @@ extension BoardScene {
     /// Windmill Bridges: the canal's cliff grown to a 7×7 meadow, cut by three canals that run from
     /// the back to the front, each with a drawbridge and its lever, and a windmill turning at the back.
     /// The middle canal leaves through the cliff's sluice; the outer two spill over the front edge.
+    /// Twin Bridges is built the same way, with its drawbridges in pairs and no levers.
     func buildMill() {
         // At 1.4 times its size the 5×5 cliff's edges meet the 7×7 board's.
         let scale: Float = 1.4
@@ -51,8 +52,10 @@ extension BoardScene {
             }
         }
 
-        for (lever, bridge) in level.bridgeLevers {
+        for bridge in level.bridges {
             addDrawbridge(at: bridge) { !$0.raised.contains(bridge) }
+        }
+        for (lever, bridge) in level.bridgeLevers {
             addLever(at: lever) { !$0.raised.contains(bridge) }
         }
     }
