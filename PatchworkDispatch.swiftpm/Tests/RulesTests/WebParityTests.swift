@@ -106,8 +106,26 @@ struct WebParityTests {
             commands.append(run.steps[run.current!].command)
             states.append(run.state)
         }
-        #expect(states.count == web.steps.count)
-        for (index, (state, expected)) in zip(states, web.steps).enumerated() {
+        // The game keeps the courier to paths, stairs and bridges, which the web build does not. A
+        // trace that leaves them matches up to that step, where the game blocks instead.
+        let leaves = web.steps.firstIndex { step in
+            let filled = Set(step.filled.split(separator: " ").map { pair in
+                let parts = pair.split(separator: ",").map { Int($0)! }
+                return Point(parts[0], parts[1])
+            })
+            return !level.isWalkway(step.position, filled: filled)
+        }
+        if let leaves {
+            #expect(states.count == leaves + 1)
+            let before = leaves == 0 ? level.start : web.steps[leaves - 1].position
+            #expect(run.state.result == .blocked)
+            #expect(run.state.message == Level.offPath)
+            #expect(run.state.position == before)
+            #expect(run.isFinished)
+        } else {
+            #expect(states.count == web.steps.count)
+        }
+        for (index, (state, expected)) in zip(states, web.steps.prefix(leaves ?? web.steps.count)).enumerated() {
             let crates = state.crates.map { $0.map { "\($0.x),\($0.z)" } ?? "-" }.joined(separator: " ")
             let filled = state.filled.map { "\($0.x),\($0.z)" }.sorted().joined(separator: " ")
             let label = "step \(index + 1), \(expected.command)"
@@ -121,10 +139,11 @@ struct WebParityTests {
             #expect(filled == expected.filled, "\(label)")
             // The web build runs Loop cards as steps, so a run that ends on End loop reports the
             // ending on that step; the final state is compared below instead.
-            if index < states.count - 1 {
+            if index < states.count - 1 || leaves != nil {
                 #expect(state.message == expected.message, "\(label)")
             }
         }
+        guard leaves == nil else { return }
         #expect(run.state.result.rawValue == web.result)
         #expect(run.state.message == web.message)
         #expect(run.isFinished)
