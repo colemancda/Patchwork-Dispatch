@@ -110,12 +110,15 @@ extension Level {
         guard let tile = tile(at: to) else { return "That move would go off the board." }
         if tile == "#" { return "A hedge blocks the way." }
         if tile == "~" && !state.filled.contains(to) { return "The water blocks the way. Push a crate into it." }
-        guard let index = state.crates.firstIndex(where: { $0 == to }) else { return nil }
+        // The step is otherwise possible, but the courier keeps to its walkways.
+        let walkway = isWalkway(to, filled: state.filled)
+        guard let index = state.crates.firstIndex(where: { $0 == to }) else { return walkway ? nil : Level.offPath }
         let target = to + state.facing
         guard let targetTile = self.tile(at: target) else { return "The crate cannot be pushed off the board." }
         if targetTile == "#" { return "A hedge stops the crate." }
         if state.crates.contains(where: { $0 == target }) { return "Another crate stops it." }
         if target == cell || target == socket { return "Keep the crate off the cell and the socket." }
+        guard walkway else { return Level.offPath }
         if targetTile == "~" && !state.filled.contains(target) {
             state.crates[index] = nil
             state.filled.insert(target)
