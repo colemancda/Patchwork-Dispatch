@@ -43,7 +43,8 @@ let package = Package(
                 .product(name: "SilicaCairo", package: "Silica", condition: .when(platforms: [.linux])),
             ],
             path: ".",
-            // Everything else at the root, and the iOS app's icon and Settings credits: Linux shows credits in the game.
+            // Everything else at the root, and the iOS app's icon, Settings credits and App Store privacy manifest:
+            // Linux shows credits in the game.
             exclude: [
                 "Docs",
                 "Tools",
@@ -55,6 +56,7 @@ let package = Package(
                 "\(app)/Tests",
                 "\(app)/Sources/AppModule/Assets.xcassets",
                 "\(app)/Sources/AppModule/Settings.bundle",
+                "\(app)/Sources/AppModule/PrivacyInfo.xcprivacy",
             ],
             sources: [
                 "\(app)/Sources/AppModule/PatchworkDispatchApp.swift",
