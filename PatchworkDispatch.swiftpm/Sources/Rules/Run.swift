@@ -19,8 +19,8 @@ public struct Run: Sendable {
     /// level is solved by a program and not by luck.
     private let checksEveryArrangement: Bool
 
-    /// A run from the level's start. On Windmill Bridges `raised` is the drawbridges the windmill
-    /// has raised for this run; by default all of them.
+    /// A run from the level's start. On Windmill Bridges and Twin Bridges `raised` is the
+    /// drawbridges the windmill has raised for this run; by default all it can raise at once.
     public init(level: Level, program: Program, raised: Set<Point>? = nil) {
         self.init(level: level, program: program, raised: raised, checksEveryArrangement: !level.bridges.isEmpty)
     }
@@ -40,8 +40,14 @@ public struct Run: Sendable {
         state = start
     }
 
-    /// Every set of the level's drawbridges the windmill can raise.
+    /// Every set of the level's drawbridges the windmill can raise: any of a lever's bridges, and
+    /// one of each pair.
     public static func arrangements(of level: Level) -> [Set<Point>] {
+        if !level.bridgePairs.isEmpty {
+            return level.bridgePairs.reduce([Set<Point>()]) { sets, pair in
+                sets.flatMap { set in pair.map { set.union([$0]) } }
+            }
+        }
         let bridges = level.bridges.sorted { ($0.z, $0.x) < ($1.z, $1.x) }
         return (0..<(1 << bridges.count)).map { mask in
             Set(bridges.indices.filter { mask & (1 << $0) != 0 }.map { bridges[$0] })
