@@ -40,8 +40,10 @@ final class SavedProgress {
         }
     }
 
+    /// Records a first win, and awards its Game Center achievement.
     func markSolved(_ level: Level.ID) {
         guard !solved.contains(level) else { return }
+        GameCenter.shared.solved(level)
         solved.insert(level)
         defaults.set(Level.all.map(\.id).filter(solved.contains).map(\.rawValue), forKey: Keys.solved)
     }
