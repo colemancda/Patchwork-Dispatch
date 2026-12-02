@@ -34,7 +34,7 @@ final class ModelLibrary {
     func animatedNode(_ name: String) -> SCNNode {
         let holder = SCNNode()
         holder.name = name
-        if let url = Bundle.main.url(forResource: name, withExtension: "usdz", subdirectory: "Models"),
+        if let url = Bundle.module.url(forResource: name, withExtension: "usdz", subdirectory: "Models"),
            let scene = try? SCNScene(url: url) {
             for child in scene.rootNode.childNodes {
                 holder.addChildNode(child)
@@ -55,7 +55,7 @@ final class ModelLibrary {
         if let node = prototypes[name] { return node }
         let holder = SCNNode()
         holder.name = name
-        if let url = Bundle.main.url(forResource: name, withExtension: "usdz", subdirectory: "Models"),
+        if let url = Bundle.module.url(forResource: name, withExtension: "usdz", subdirectory: "Models"),
            let scene = try? SCNScene(url: url) {
             for child in scene.rootNode.childNodes {
                 holder.addChildNode(child)
