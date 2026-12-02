@@ -1,6 +1,6 @@
 extension Level {
     /// Every level, in the order the game offers them.
-    public static let all: [Level] = [.garden, .canal, .meadow, .terraces, .crates, .cascade, .mill, .maze, .twins]
+    public static let all: [Level] = [.garden, .canal, .meadow, .terraces, .crates, .cascade, .mill, .maze, .twins, .falls]
 
     public static func level(_ id: ID) -> Level {
         all.first { $0.id == id }!
@@ -226,6 +226,40 @@ extension Level {
             solution: Program(main: .init(keys: "pick loop3 ifup left move right move move right move left else move move endif endloop drop"))
         )
         level.bridgePairs = [[Point(1, 3), Point(1, 2)], [Point(3, 3), Point(3, 2)], [Point(5, 3), Point(5, 2)]]
+        return level
+    }()
+
+    public static let falls: Level = {
+        // Three terraces rising toward the back. The river starts by the windmill on the top one,
+        // falls to the middle terrace, runs west across it, falls again, runs east across the lowest
+        // terrace and pours off the front of the island. The courier climbs straight up the middle.
+        var level = Level(
+            id: .falls,
+            name: "Millrace Falls",
+            title: "Loop, if, else",
+            goal: "Loop the climb up the falls. At each river the windmill raises one bridge of the pair: choose yours with If and Else.",
+            rows: board(
+                "222222m2~2",
+                "22222222~2",
+                "2222n222~2",
+                "11111111~1",
+                "~~~bb~~~~1",
+                "~111111111",
+                "~111n11111",
+                "~000000000",
+                "~~~bb~0000",
+                "00000~0000"
+            ),
+            start: Point(4, 9), facing: .north,
+            cell: Point(4, 9), socket: Point(4, 1),
+            lever: nil, crates: [],
+            hedges: points("1,9 7,9 8,7 6,5 2,3 7,3 1,1 9,2"),
+            path: points("3,9 4,9 3,7 4,7 3,5 4,5 3,3 4,3 4,1"),
+            palette: loopPalette + [.ifBridgeUp, .otherwise, .endIf],
+            limit: 19, routineLimit: nil,
+            solution: Program(main: .init(keys: "pick loop2 ifup left move right move move right move left else move move endif move move endloop drop"))
+        )
+        level.bridgePairs = [[Point(4, 8), Point(3, 8)], [Point(4, 4), Point(3, 4)]]
         return level
     }()
 
