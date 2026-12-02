@@ -10,6 +10,9 @@
 # and clang then stamps the binary with the deployment target (17.0) as its SDK version, since it
 # reads the SDK's version only from -isysroot, not from the --sysroot swiftc gives it. App Store
 # Connect refuses a binary that says it was built with the iOS 17 SDK.
+#
+# The app is signed with PatchworkDispatch.entitlements, beside this script, since an app package
+# has no place to declare entitlements: Game Center's achievements need its entitlement.
 set -euo pipefail
 
 HERE=${0:A:h}
@@ -20,10 +23,13 @@ cd "$HERE/../PatchworkDispatch.swiftpm"
 rm -rf "$ARCHIVE" "$DD/export"
 xcodebuild -scheme PatchworkDispatch -destination "generic/platform=iOS" -configuration Release \
     -derivedDataPath "$DD/release" -archivePath "$ARCHIVE" -allowProvisioningUpdates archive \
-    'OTHER_LDFLAGS=$(inherited) -Xclang-linker -isysroot -Xclang-linker $(SDKROOT)'
+    'OTHER_LDFLAGS=$(inherited) -Xclang-linker -isysroot -Xclang-linker $(SDKROOT)' \
+    "CODE_SIGN_ENTITLEMENTS=$HERE/PatchworkDispatch.entitlements"
 
-binary="$ARCHIVE/Products/Applications/Patchwork Dispatch.app/Patchwork Dispatch"
-xcrun vtool -show-build "$binary" | grep -E "minos|sdk"
+app="$ARCHIVE/Products/Applications/Patchwork Dispatch.app"
+xcrun vtool -show-build "$app/Patchwork Dispatch" | grep -E "minos|sdk"
+codesign -d --entitlements - "$app" 2>/dev/null | grep -q game-center ||
+    { echo "The archive is missing the Game Center entitlement" >&2; exit 1; }
 
 cat > "$DD/ExportOptions.plist" <<'EOF'
 <?xml version="1.0" encoding="UTF-8"?>
