@@ -19,8 +19,8 @@ let package = Package(
     ],
     dependencies: [
         // Pinned, as both move daily: move them on purpose.
-        .package(url: "https://github.com/PureSwift/Cacao.git", revision: "a59f3a702c0655a6c49f33aa217a03b073856797"),
-        .package(url: "https://github.com/PureSwift/swift-scene.git", revision: "6149f20c47198627c78768c1e96804f0b6f97c42"),
+        .package(url: "https://github.com/PureSwift/Cacao.git", branch: "develop"),
+        .package(url: "https://github.com/PureSwift/swift-scene.git", branch: "master"),
         // Cacao draws with it: the scene's textures are painted with it too.
         .package(url: "https://github.com/PureSwift/Silica.git", from: "3.1.0"),
     ],
