@@ -154,6 +154,8 @@ struct MissionHeader: View {
             }
             .accessibilityLabel(sounds.isOn ? "Turn sound off" : "Turn sound on")
         }
+        // Plain, as iOS draws these: Cacao's default on Linux is the desktop's push button.
+        .buttonStyle(.plain)
         .font(Theme.font(12, .heavy))
         .foregroundStyle(Theme.link)
     }
