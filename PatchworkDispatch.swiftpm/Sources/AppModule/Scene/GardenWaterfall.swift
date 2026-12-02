@@ -1,5 +1,9 @@
 import SceneKit
+#if canImport(UIKit)
 import UIKit
+#else
+import Foundation
+#endif
 
 extension BoardScene {
     /// Garden Workshop's waterfall, from the web build: water runs along a channel carved in the
