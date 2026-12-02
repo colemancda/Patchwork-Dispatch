@@ -31,8 +31,8 @@ public struct SimState: Hashable, Codable, Sendable {
 
     public var facing: Direction { Direction(quarterTurns: heading) }
 
-    /// The state at the start of a run. On Windmill Bridges `raised` says which drawbridges the
-    /// windmill has raised; by default all of them.
+    /// The state at the start of a run. On Windmill Bridges and Twin Bridges `raised` says which
+    /// drawbridges the windmill has raised; by default all it can raise at once.
     public init(level: Level, raised: Set<Point>? = nil) {
         position = level.start
         heading = level.facing.rawValue
@@ -40,7 +40,7 @@ public struct SimState: Hashable, Codable, Sendable {
         result = .ready
         message = "Tap a command to add it."
         bridgeDown = false
-        self.raised = raised ?? level.bridges
+        self.raised = raised ?? level.mostRaised
         crates = level.crates
         filled = []
     }
@@ -97,7 +97,7 @@ extension Level {
             next.load = .delivered
             next.result = .won
             next.message = "Delivery complete!"
-        case .loop, .endLoop, .stitch, .ifBridgeUp, .endIf, .whileClear, .endWhile:
+        case .loop, .endLoop, .stitch, .ifBridgeUp, .otherwise, .endIf, .whileClear, .endWhile:
             // Program.steps(for:) expands these; on a level without a routine a Stitch card is unknown.
             return next.blocked("Unknown command.")
         }
