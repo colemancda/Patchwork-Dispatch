@@ -1,6 +1,10 @@
 import Rules
 import SceneKit
+#if canImport(UIKit)
 import UIKit
+#else
+import Foundation
+#endif
 
 extension BoardScene {
     /// Canal Crossing: rock terraces either side of a canal, stairs, the arch, and a drawbridge the
