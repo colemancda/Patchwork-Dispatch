@@ -11,7 +11,7 @@ final class SavedProgress {
 
     /// The level last open. Launching with `-PDLevel <id>` starts there instead, for a single launch.
     var level: Level.ID {
-        didSet { defaults.set(level.rawValue, forKey: Keys.level) }
+        didSet { defaults.set(level.rawValue, forKey: Keys.level); persist() }
     }
 
     /// Levels won, which opens the level after each.
@@ -38,6 +38,7 @@ final class SavedProgress {
         } else if let data = try? JSONEncoder().encode(program) {
             defaults.set(data, forKey: Keys.program(level))
         }
+        persist()
     }
 
     /// Records a first win, and awards its Game Center achievement.
@@ -46,6 +47,15 @@ final class SavedProgress {
         GameCenter.shared.solved(level)
         solved.insert(level)
         defaults.set(Level.all.map(\.id).filter(solved.contains).map(\.rawValue), forKey: Keys.solved)
+        persist()
+    }
+
+    /// Writes the defaults to disk. Apple's platforms do that on their own; Foundation elsewhere keeps writes in
+    /// memory until `synchronize()`, and loses them when the app quits.
+    private func persist() {
+        #if !canImport(Darwin)
+        defaults.synchronize()
+        #endif
     }
 
     private enum Keys {
