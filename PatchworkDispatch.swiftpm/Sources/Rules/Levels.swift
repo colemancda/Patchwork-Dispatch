@@ -1,6 +1,6 @@
 extension Level {
     /// Every level, in the order the game offers them.
-    public static let all: [Level] = [.garden, .canal, .meadow, .terraces, .crates, .cascade, .mill, .maze]
+    public static let all: [Level] = [.garden, .canal, .meadow, .terraces, .crates, .cascade, .mill, .maze, .twins]
 
     public static func level(_ id: ID) -> Level {
         all.first { $0.id == id }!
@@ -200,6 +200,33 @@ extension Level {
             limit: 12, routineLimit: nil,
             solution: Program(main: .init(keys: "pick loop5 while move endwhile right while move endwhile right endloop drop"))
         )
+    }()
+
+    public static let twins: Level = {
+        var level = Level(
+            id: .twins,
+            name: "Twin Bridges",
+            title: "If, else",
+            goal: "The windmill raises one bridge of each pair. If the bridge ahead is up, go round by its twin. Else, walk straight over.",
+            rows: board(
+                ".~#~.~w",
+                "#~.~#~.",
+                ".b.b.b.",
+                ".b.b.b.",
+                "#~.~#~.",
+                ".~#~.~#",
+                "#~.~.~."
+            ),
+            start: Point(0, 3), facing: .east,
+            cell: Point(0, 3), socket: Point(6, 3),
+            lever: nil, crates: [], hedges: [],
+            path: points("0,2 0,3 2,2 2,3 4,2 4,3 6,2 6,3"),
+            palette: loopPalette + [.ifBridgeUp, .otherwise, .endIf],
+            limit: 17, routineLimit: nil,
+            solution: Program(main: .init(keys: "pick loop3 ifup left move right move move right move left else move move endif endloop drop"))
+        )
+        level.bridgePairs = [[Point(1, 3), Point(1, 2)], [Point(3, 3), Point(3, 2)], [Point(5, 3), Point(5, 2)]]
+        return level
     }()
 
     private static func board(_ rows: String...) -> [[Character]] {
