@@ -12,9 +12,10 @@
 /// - Hedge Maze: `.` path, `#` hedge, `w` windmill.
 /// - Windmill Bridges: `.` meadow, `#` hedge, `w` windmill, `~` canal, `b` drawbridge, `l` the lever
 ///   that raises and lowers the drawbridge east of it.
+/// - Twin Bridges: as Windmill Bridges, with no levers; each canal's drawbridges come in pairs.
 public struct Level: Identifiable, Sendable {
     public enum ID: String, CaseIterable, Codable, Sendable {
-        case garden, canal, meadow, terraces, crates, cascade, mill, maze
+        case garden, canal, meadow, terraces, crates, cascade, mill, maze, twins
     }
 
     public let id: ID
@@ -35,6 +36,9 @@ public struct Level: Identifiable, Sendable {
     /// Each lever tile and the drawbridge it raises and lowers (Windmill Bridges). The windmill
     /// raises a different set of them for each run.
     public var bridgeLevers: [Point: Point] = [:]
+    /// Pairs of drawbridges side by side over one canal (Twin Bridges). The windmill raises exactly
+    /// one of each pair for each run.
+    public var bridgePairs: [[Point]] = []
     /// Tiles a hedge stands on (Stitch Terraces; other levels mark hedges in `rows`).
     public let hedges: Set<Point>
     /// Tiles dressed as a paved path rather than grass. Scenery only.
@@ -52,8 +56,11 @@ public struct Level: Identifiable, Sendable {
     public var depth: Int { rows.count }
     public var hasRoutine: Bool { routineLimit != nil }
 
-    /// The drawbridges levers work, which a run can find raised or lowered.
-    public var bridges: Set<Point> { Set(bridgeLevers.values) }
+    /// The drawbridges the windmill works, which a run can find raised or lowered.
+    public var bridges: Set<Point> { Set(bridgeLevers.values).union(bridgePairs.joined()) }
+
+    /// The most drawbridges the windmill can raise at once: every lever's, and the first of each pair.
+    public var mostRaised: Set<Point> { Set(bridgeLevers.values).union(bridgePairs.compactMap(\.first)) }
 
     /// Whether the courier could step onto the tile ahead: what a While card asks.
     public func isPathClear(in state: SimState) -> Bool {
@@ -107,7 +114,7 @@ extension Level {
                 return Double(stair.low) * Level.terraceRise + Level.terraceRise / 2
             }
             return Double(terrace(at: point)) * Level.terraceRise
-        case .garden, .meadow, .crates, .mill, .maze:
+        case .garden, .meadow, .crates, .mill, .maze, .twins:
             return 0
         }
     }
@@ -179,12 +186,13 @@ extension Level {
             }
             if abs(height(at: to) - height(at: from)) > 0.4 { return "Use the stairs to change height." }
             return nil
-        case .mill:
+        case .mill, .twins:
             switch tile(at: to) {
             case "#": return "A hedge blocks the way."
             case "w": return "The windmill blocks the way."
             case "~": return "The canal blocks the way. Cross on a bridge."
-            case "b" where raised.contains(to): return "The bridge is up. Use the lever to lower it."
+            case "b" where raised.contains(to):
+                return id == .mill ? "The bridge is up. Use the lever to lower it." : "The bridge is up. Cross by its twin."
             case ".", "l", "b": return nil
             default: return "That move would go off the board."
             }
