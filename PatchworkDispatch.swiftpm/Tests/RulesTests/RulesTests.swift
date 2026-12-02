@@ -355,3 +355,75 @@ struct MazeTests {
         #expect(Program(main: .init(keys: keys)).problem(for: maze) == message)
     }
 }
+
+@Suite("Twin Bridges")
+struct TwinsTests {
+    let twins = Level.twins
+
+    @Test("The windmill raises one bridge of each pair")
+    func arrangements() {
+        let arrangements = Run.arrangements(of: twins)
+        #expect(arrangements.count == 8)
+        #expect(Set(arrangements).count == 8)
+        for raised in arrangements {
+            #expect(raised.count == 3)
+            for pair in twins.bridgePairs { #expect(raised.intersection(pair).count == 1) }
+        }
+    }
+
+    @Test("The solution wins however the windmill sets the bridges")
+    func everyArrangement() {
+        for raised in Run.arrangements(of: twins) {
+            var run = Run(level: twins, program: twins.solution, raised: raised)
+            run.finish()
+            #expect(run.state.result == .won, "fails with \(raised) raised")
+        }
+        #expect(twins.solution.main.count == twins.limit)
+    }
+
+    @Test("Always going straight or always going round wins only by luck")
+    func needsElse() {
+        let straight = Program(main: .init(keys: "pick loop3 move move endloop drop"))
+        var lucky = Run(level: twins, program: straight, raised: [Point(1, 2), Point(3, 2), Point(5, 2)])
+        lucky.finish()
+        #expect(lucky.state.load == .delivered)
+        #expect(lucky.state.message == Run.luckyMessage)
+
+        let round = Program(main: .init(keys: "pick loop3 left move right move move right move left endloop drop"))
+        var blocked = Run(level: twins, program: round, raised: [Point(1, 2), Point(3, 3), Point(5, 3)])
+        blocked.finish()
+        #expect(blocked.state.result == .blocked)
+        #expect(blocked.state.message == "The bridge is up. Cross by its twin.")
+    }
+
+    @Test("An If runs its cards when the bridge is up, and its Else cards when it is down")
+    func elseRuns() throws {
+        let program = Program(main: .init(keys: "ifup left else move endif right"))
+        let up = try program.steps(for: twins, from: SimState(level: twins, raised: [Point(1, 3)]))
+        #expect(up.map(\.command) == [.turnLeft, .turnRight])
+        #expect(up.map(\.card) == [1, 5])
+        let down = try program.steps(for: twins, from: SimState(level: twins, raised: [Point(1, 2)]))
+        #expect(down.map(\.command) == [.move, .turnRight])
+        #expect(down.map(\.card) == [3, 5])
+    }
+
+    @Test("Else problems", arguments: [
+        ("else", "Else needs an If card before it."),
+        ("ifup move else", "Every If needs an End if after it."),
+        ("ifup else else endif", "An If can have only one Else."),
+        ("ifup loop2 else endloop endif", "Close the loop with End loop before Else."),
+        ("loop2 ifup else endloop endif", "Close the If with End if before End loop."),
+        ("ifup else ifup endif endif", "An If cannot sit inside another If."),
+    ])
+    func elseProblems(keys: String, message: String) {
+        #expect(Program(main: .init(keys: keys)).problem(for: twins) == message)
+    }
+
+    @Test("Else nests with loops")
+    func nesting() {
+        #expect(Program(main: .init(keys: "loop2 ifup move else left endif endloop")).problem(for: twins) == nil)
+        #expect(Program(main: .init(keys: "ifup loop2 move endloop else loop3 move endloop endif")).problem(for: twins) == nil)
+        #expect(Command(key: "else") == .otherwise)
+        #expect(Command.otherwise.label == "Else")
+    }
+}
