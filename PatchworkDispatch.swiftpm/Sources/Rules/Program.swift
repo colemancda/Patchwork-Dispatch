@@ -26,8 +26,9 @@ public struct Step: Hashable, Sendable {
 extension Program {
     /// The steps the courier carries out, in order: loops repeated, Stitch cards replaced by the
     /// routine's cards, an If card's cards kept only when the bridge ahead is raised at that point
-    /// of the run, and a While card's repeated for as long as the way ahead is clear, starting from `start` (the level's own start by default). Loop, If and their
-    /// end cards take no step themselves.
+    /// of the run (and its Else cards only when it is not), and a While card's repeated for as long
+    /// as the way ahead is clear, starting from `start` (the level's own start by default). Loop,
+    /// If, Else, While and their end cards take no step themselves.
     public func steps(for level: Level, from start: SimState? = nil) throws(ProgramProblem) -> [Step] {
         if let message = problem(for: level) { throw ProgramProblem(message: message) }
         var trace = Trace(level: level, state: start ?? SimState(level: level))
@@ -46,8 +47,8 @@ extension Program {
         return nil
     }
 
-    /// Checks that Loop, If and While cards each close, in order. Each may sit inside the others,
-    /// but not inside one of its own kind.
+    /// Checks that Loop, If and While cards each close, in order, and that an Else sits between an
+    /// If and its End if. Each may sit inside the others, but not inside one of its own kind.
     static func blockProblem(_ queue: [Command]) -> String? {
         var open: [Command] = []
         for command in queue {
@@ -60,11 +61,17 @@ extension Program {
                 guard open.last?.isLoopCard == true else { return Program.closeFirst(open.last!, before: "End loop") }
                 open.removeLast()
             case .ifBridgeUp:
-                if open.contains(.ifBridgeUp) { return "An If cannot sit inside another If." }
+                if open.contains(where: \.isIfCard) { return "An If cannot sit inside another If." }
                 open.append(command)
+            case .otherwise:
+                // An open If becomes an open Else, so a second Else is caught.
+                guard open.contains(where: \.isIfCard) else { return "Else needs an If card before it." }
+                guard open.last?.isIfCard == true else { return Program.closeFirst(open.last!, before: "Else") }
+                if open.last == .otherwise { return "An If can have only one Else." }
+                open[open.count - 1] = .otherwise
             case .endIf:
-                guard open.contains(.ifBridgeUp) else { return "End if needs an If card before it." }
-                guard open.last == .ifBridgeUp else { return Program.closeFirst(open.last!, before: "End if") }
+                guard open.contains(where: \.isIfCard) else { return "End if needs an If card before it." }
+                guard open.last?.isIfCard == true else { return Program.closeFirst(open.last!, before: "End if") }
                 open.removeLast()
             case .whileClear:
                 if open.contains(.whileClear) { return "A While cannot sit inside another While." }
@@ -80,14 +87,14 @@ extension Program {
         switch open.last {
         case nil: return nil
         case .whileClear: return "Every While needs an End while after it."
-        case .ifBridgeUp: return "Every If needs an End if after it."
+        case .ifBridgeUp, .otherwise: return "Every If needs an End if after it."
         default: return "Every Loop needs an End loop after it."
         }
     }
 
     private static func closeFirst(_ opener: Command, before end: String) -> String {
         switch opener {
-        case .ifBridgeUp: "Close the If with End if before \(end)."
+        case .ifBridgeUp, .otherwise: "Close the If with End if before \(end)."
         case .whileClear: "Close the While with End while before \(end)."
         default: "Close the loop with End loop before \(end)."
         }
@@ -102,22 +109,26 @@ extension Program {
     indirect enum Block {
         case card(Command, Int)
         case loop(times: Int, [Block])
-        case ifBridgeUp([Block])
+        case ifBridgeUp([Block], otherwise: [Block])
         case whileClear([Block])
     }
 
     static func blocks(_ queue: [Command]) -> [Block] {
-        var stack: [(opener: Command?, blocks: [Block])] = [(nil, [])]
+        // Each open card with its cards so far; an If's cards move to `then` at its Else.
+        var stack: [(opener: Command?, then: [Block]?, blocks: [Block])] = [(nil, nil, [])]
         for (index, command) in queue.enumerated() {
             switch command {
             case .loop, .ifBridgeUp, .whileClear:
-                stack.append((command, []))
+                stack.append((command, nil, []))
+            case .otherwise:
+                stack[stack.count - 1].then = stack[stack.count - 1].blocks
+                stack[stack.count - 1].blocks = []
             case .endLoop, .endIf, .endWhile:
-                let (opener, body) = stack.removeLast()
+                let (opener, then, body) = stack.removeLast()
                 let block: Block = switch opener {
                 case .loop(let times): .loop(times: times, body)
                 case .whileClear: .whileClear(body)
-                default: .ifBridgeUp(body)
+                default: then.map { .ifBridgeUp($0, otherwise: body) } ?? .ifBridgeUp(body, otherwise: [])
                 }
                 stack[stack.count - 1].blocks.append(block)
             default:
@@ -128,8 +139,8 @@ extension Program {
     }
 
     /// Walks the blocks, recording each step and playing it on the state so an If or While can look
-    /// at the board as it will be. Once a step blocks or wins the state stops changing and If and
-    /// While cards stop running their cards; the rest of the steps still follow the cards, though the
+    /// at the board as it will be. Once a step blocks or wins the state stops changing and If, Else
+    /// and While cards stop running their cards; the rest of the steps still follow the cards, though the
     /// run never reaches them.
     private struct Trace {
         let level: Level
@@ -147,8 +158,9 @@ extension Program {
                     }
                 case .loop(let times, let body):
                     for _ in 0..<times { run(body, routine: routine, stitchCard: stitchCard) }
-                case .ifBridgeUp(let body):
-                    if isPlaying && level.isBridgeUpAhead(in: state) { run(body, routine: routine, stitchCard: stitchCard) }
+                case .ifBridgeUp(let then, let otherwise):
+                    guard isPlaying else { break }
+                    run(level.isBridgeUpAhead(in: state) ? then : otherwise, routine: routine, stitchCard: stitchCard)
                 case .whileClear(let body):
                     var count = 0
                     while isPlaying && count < Program.whileLimit && level.isPathClear(in: state) {
