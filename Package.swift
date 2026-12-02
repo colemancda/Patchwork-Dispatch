@@ -21,6 +21,8 @@ let package = Package(
         // Pinned, as both move daily: move them on purpose.
         .package(url: "https://github.com/PureSwift/Cacao.git", revision: "a59f3a702c0655a6c49f33aa217a03b073856797"),
         .package(url: "https://github.com/PureSwift/swift-scene.git", revision: "6149f20c47198627c78768c1e96804f0b6f97c42"),
+        // Cacao draws with it: the scene's textures are painted with it too.
+        .package(url: "https://github.com/PureSwift/Silica.git", from: "3.1.0"),
     ],
     targets: [
         // The puzzle rules: no SceneKit, SwiftUI or clock. Builds anywhere, the static musl SDK included.
@@ -37,6 +39,8 @@ let package = Package(
                 .product(name: "SwiftUI", package: "Cacao"),
                 .product(name: "CacaoHost", package: "Cacao"),
                 .product(name: "SceneKit", package: "swift-scene"),
+                .product(name: "Silica", package: "Silica"),
+                .product(name: "SilicaCairo", package: "Silica", condition: .when(platforms: [.linux])),
             ],
             path: ".",
             // Everything else at the root, and the iOS app's icon and Settings credits: Linux shows credits in the game.
