@@ -101,7 +101,7 @@ struct ProgramPad: View {
         case .loop, .endLoop: Theme.loopCard
         case .stitch: Theme.stitchCard
         case .useLever: Theme.leverCard
-        case .ifBridgeUp, .endIf: Theme.ifCard
+        case .ifBridgeUp, .otherwise, .endIf: Theme.ifCard
         case .whileClear, .endWhile: Theme.whileCard
         default: Theme.paletteButton
         }
@@ -111,7 +111,7 @@ struct ProgramPad: View {
         switch command {
         case .loop, .endLoop: Theme.loopBorder
         case .stitch: Theme.stitchBorder
-        case .ifBridgeUp, .endIf: Theme.ifBorder
+        case .ifBridgeUp, .otherwise, .endIf: Theme.ifBorder
         case .whileClear, .endWhile: Theme.whileBorder
         default: Theme.buttonBorder
         }
