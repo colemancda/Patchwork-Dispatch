@@ -16,6 +16,7 @@ extension Command {
         case .endLoop: "arrow.uturn.backward"
         case .stitch: "square.stack.3d.up"
         case .ifBridgeUp: "questionmark.diamond"
+        case .otherwise: "arrow.triangle.branch"
         case .endIf: "arrow.turn.down.right"
         case .whileClear: "arrow.clockwise"
         case .endWhile: "arrow.uturn.left"
