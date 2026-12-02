@@ -19,7 +19,7 @@ let package = Package(
             bundleIdentifier: "com.colemancda.PatchworkDispatch",
             teamIdentifier: "4W79SG34MW",
             displayVersion: "1.0",
-            bundleVersion: "1",
+            bundleVersion: "2",
             appIcon: .asset("AppIcon"),
             accentColor: .presetColor(.orange),
             supportedDeviceFamilies: [
