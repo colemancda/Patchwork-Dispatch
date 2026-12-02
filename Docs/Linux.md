@@ -68,13 +68,12 @@ features it does not have. These go into swift-scene first, upstream, as separat
    blending and stopping the courier's imported skinned walk through `SCNAnimationPlayer`.
 6. **Hit testing and projection.** Screen-point `hitTest(_:options:)`, `projectPoint` and `unprojectPoint`.
    These are small, since ray tests and the matrices already exist.
-7. **An offscreen renderer for Cacao.** Today swift-scene's backend owns its own SDL window. Add rendering to a
-   framebuffer object that publishes each frame into a Cacao `ExternalSurface`:
-   - first as pixels through `glReadPixels`, which already works;
-   - later as dma-buf with EGL, for zero copy.
-8. **A frame loop with a delegate.** `isPlaying`, a `renderer(_:updateAtTime:)` style callback, and
-   `antialiasingMode`, so `BoardView.Coordinator` can keep ticking the game once per frame (it uses
-   `CADisplayLink` on iOS).
+7. **An offscreen renderer.** Today swift-scene's backend owns its own SDL window. Add rendering into a
+   framebuffer of a given size and sample count, read back as pixels. See "Cacao integration" below for how
+   the frames reach SwiftUI.
+8. **`SCNRenderer` and `SCNView`, with a delegate.** `isPlaying`, `antialiasingMode`, `backgroundColor`,
+   `pointOfView` and `renderer(_:updateAtTime:)`, so `BoardView.Coordinator` can keep ticking the game once per
+   frame (it uses `CADisplayLink` on iOS).
 9. **GLES 3.0 profile.** Make sure the uber-shader, shadow pass and particles all run on GLES 3.0 with no
    desktop-only GL, because the handhelds have Mali GPUs with GLES only. Test on Mesa's GLES as well.
 10. **USDZ import of the game's models.** Load all 14 models in `Resources/Models` and compare them with
@@ -89,6 +88,90 @@ Cacao already covers the HUD's SwiftUI. The gaps to check during phase 3 are:
 - fonts.
 
 Gaps found there go upstream to Cacao the same way.
+
+## Cacao integration: the board in SwiftUI
+
+The game's UI is SwiftUI, and on Linux `import SwiftUI` is Cacao. Cacao draws SwiftUI itself and has no UIKit, so
+nothing on Linux can be a `UIViewRepresentable`, a `UIView` or a `UIGestureRecognizer`. The HUD compiles as it is.
+`BoardView` is the one view that hosts SceneKit, and it needs a Linux version. The pieces split across three
+projects, and none of them depends on another it does not already use:
+
+| Piece | Where | What |
+|---|---|---|
+| `SDLOffscreenRenderBackend`, `OpenGLFramebuffer` | swift-scene, `SceneSDL` | Draw into a framebuffer of the view's size, multisampled as asked, and read it back |
+| `SCNRenderer`, `SCNSceneRenderer`, `SCNSceneRendererDelegate` | swift-scene, `SceneSCN` | SceneKit's frame loop: update, animations, constraints, render, each with its delegate call |
+| `SCNView` | swift-scene, `SceneSCN` | SceneKit's view properties on a plain `@MainActor` class rather than a `UIView`. `renderFrame(atTime:)` runs one turn of the loop and returns the frame's pixels |
+| `SceneSurface` | the game, `Sources/Linux` | A SwiftUI view that owns an `SCNView` and a Cacao `ExternalSurface`, drives the frames and passes input on |
+| `BoardView` | the game, `Sources/Linux` | The Linux board: `SceneSurface` plus the game's camera controls |
+
+swift-scene does not depend on Cacao, and Cacao does not depend on swift-scene. Only the game sees both.
+`SceneSurface` is the generic part, so it can move into a small package later if another app wants it.
+
+### Drawing
+
+- `SceneSurface` sizes the `SCNView` from a `GeometryReader` times `displayScale`, so the frame is drawn at the
+  window's pixel density.
+- Each frame, `SCNView.renderFrame(atTime:)`:
+  - calls the delegate's `renderer(_:updateAtTime:)`;
+  - moves the scene on when `isPlaying`;
+  - draws into its framebuffer with `antialiasingMode`'s samples;
+  - reads the pixels back.
+- `SceneSurface` publishes them to the `ExternalSurface` as `.rgba` and `isOpaque` (the sky fills the view).
+  Rows go `.bottomFirst`, as OpenGL reads them, so the CPU skips a flip.
+- `ExternalSurfaceView(surface)` shows the newest frame, composited with the HUD over it.
+
+The scene draws in a second OpenGL context, on a hidden window, on the main thread. Cacao's compositor uses the
+SDL renderer, which makes its own context current again before it draws. Check that on both its OpenGL and its
+Vulkan renderer. If switching contexts costs too much, draw the scene on its own thread; the surface already
+takes frames from any thread.
+
+### The frame loop, in place of `CADisplayLink`
+
+- `SceneSurface` adds a `HostRuntime.addWakeHook` (from the `CacaoHost` product). Cacao runs it once per turn of
+  its loop, on the main actor, before it draws its windows.
+- While the view is on screen and `isPlaying` is true, the hook draws a frame and publishes it.
+- Publishing wakes the loop, and Cacao's presents wait for vsync, so this runs once per display refresh, as a
+  display link does. When the game is paused and nothing changes, it stops drawing.
+- Leaving the screen (`onDisappear`) stops the hook drawing. Cacao has no way to remove a hook, so it checks a
+  flag.
+- `BoardView.Coordinator` becomes the `SCNView`'s `SCNSceneRendererDelegate`. Its `renderer(_:updateAtTime:)`
+  does what `frame(_:)` does on iOS: `game.tick`, `board.spin` and `board.show`, with the same 0.1 s cap.
+- `TimelineView(.animation)` would also tick, and is the portable SwiftUI way to do it. But it rebuilds the view
+  each frame, so it is only the fallback.
+
+### Input
+
+`ExternalSurfaceView.onInput` gives the raw input, which is more than SwiftUI gestures give (the mouse wheel,
+keys, single fingers). With it the view takes input instead of the gestures around it. The camera controls map
+as follows:
+
+| iOS | Linux |
+|---|---|
+| Pinch | Mouse wheel and trackpad scroll zoom; two fingers on a touch screen pinch, from `.touch` |
+| Two-finger twist | Two fingers on a touch screen twist; on a trackpad, a sideways scroll turns |
+| One-finger drag turns, and a flick carries on | Primary-button or one-finger drag turns. Speed comes from the last 100 ms of moves, so a flick settles the same way |
+| Double tap resets | Double click or double tap: two presses within 0.3 s and 10 points |
+| None | Gamepad and keys: left and right turn a quarter, up and down or the shoulders zoom, Back resets |
+
+The two-finger pinch and twist are worked out in `BoardView` from the two touches' distance and angle, the way
+`UIPinchGestureRecognizer` and `UIRotationGestureRecognizer` do. The calls into `BoardScene` (`holdView`,
+`look`, `settleTurn`, `ease`) stay the same, so `BoardScene` does not change.
+
+### Later: no copy through the CPU
+
+`ExternalSurface(buffers:)` takes dma-bufs. Export the framebuffer's colour as dma-bufs with EGL
+(`EGL_MESA_image_dma_buf_export`), and draw into a ring of three. Then publish each buffer's index with a fence
+in place of the pixels. That removes `glReadPixels`, and the Mali handhelds need it (see Risks). It needs swift-scene's context to be
+EGL, which SDL's is under Wayland and KMSDRM.
+
+### Order
+
+1. swift-scene: the offscreen backend, `SCNRenderer` and `SCNView`, with tests that draw a frame and check its
+   pixels and the delegate's order.
+2. The game: `SceneSurface`, tried first in a scratch Cacao app with a spinning box. Measure the frame time at
+   1080p in the VM.
+3. The game: the Linux `BoardView` and its input, in phase 3.
+4. The dma-buf path, before PortMaster.
 
 ## Phase 2: the Linux package
 
@@ -114,7 +197,7 @@ Keep the iOS code as it is, and put each seam behind `#if canImport(UIKit)` / `#
 | File | Linux change |
 |---|---|
 | `PatchworkDispatchApp.swift` | Same `App`/`WindowGroup` under Cacao. Drop `UIApplication` and scene delegate use. |
-| `Scene/BoardView.swift` | A Linux `BoardView` on `ExternalSurfaceView`. Mouse wheel and trackpad pinch zoom, drag turns the board, double click resets, and the gamepad's sticks and shoulders do the same. |
+| `Scene/BoardView.swift` | Behind `#if canImport(UIKit)`. On Linux, `Sources/Linux/BoardView.swift` and `SceneSurface.swift`, as in "Cacao integration". |
 | `Scene/PaintedTextures.swift`, `Scene/WaterTextures.swift` | Draw with Silica's `CGContext` instead of `UIGraphicsImageRenderer`. Add a small `PlatformImage`/`PlatformColor` typealias pair for `UIImage`/`UIColor`. |
 | `Scene/BoardScene.swift` | `SCNAnimationPlayer` and the display link go through the compatibility module and the frame delegate. |
 | `Game/Sounds.swift` | An SDL3Mixer backend: music on a loop, effects on channels, and the same `PDSoundOff` switch. Add a Linux step to `Tools/convert_sounds.sh` that writes `.ogg`. |
