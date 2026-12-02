@@ -19,6 +19,9 @@ struct LevelSwitcher: View {
     var body: some View {
         GameView(level: .level(progress.level)) { progress.level = $0 }
             .id(progress.level)
-            .task { Sounds.shared.start() }
+            .task {
+                Sounds.shared.start()
+                GameCenter.shared.start(solved: progress.solved)
+            }
     }
 }
