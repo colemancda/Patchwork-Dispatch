@@ -46,7 +46,7 @@ final class BoardScene {
         case .terraces: buildTerraces()
         case .crates: buildCrates()
         case .cascade: buildCascade()
-        case .mill: buildMill()
+        case .mill, .twins: buildMill()
         case .maze: buildMaze()
         }
         addSocket()
@@ -451,19 +451,16 @@ final class BoardScene {
         courier.simdEulerAngles = SIMD3(0, angle, 0)
         shadow.simdPosition = SIMD3(place.x, ground + 0.006, place.z)
 
-        // The cell rides on the courier's pack while carried; mid-step it follows the state the
-        // step started from, and settles into the new state when the step ends.
+        // The cell is hidden while the courier carries it; mid-step it follows the state the step
+        // started from, and settles into the new state when the step ends.
         let load = u >= 1 ? to.load : from.load
+        battery.isHidden = load == .carried
         switch load {
         case .carried:
-            let pack: Float = 0.29
-            battery.simdScale = SIMD3(repeating: 0.8)
-            battery.simdPosition = place + SIMD3(sin(angle) * pack, 0.49, cos(angle) * pack)
+            break
         case .waiting:
-            battery.simdScale = SIMD3(repeating: 1)
             battery.simdPosition = position(of: level.cell)
         case .delivered:
-            battery.simdScale = SIMD3(repeating: 1)
             battery.simdPosition = position(of: level.socket) + SIMD3(0, 0.04, 0)
         }
     }
