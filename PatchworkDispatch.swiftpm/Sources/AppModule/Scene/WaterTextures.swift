@@ -1,4 +1,8 @@
+#if canImport(UIKit)
 import UIKit
+#else
+import Foundation
+#endif
 
 /// Painted textures for water, made once at launch: a rippled surface with a light caustic net and
 /// its normal map, streaks for falling water, and the soft dots the sparkle and mist particles use.
