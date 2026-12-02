@@ -96,7 +96,7 @@ final class Sounds {
         case .pickUp: play(.pick)
         case .drop: play(.drop)
         case .useLever: play(.lever)
-        case .loop, .endLoop, .stitch, .ifBridgeUp, .endIf, .whileClear, .endWhile: break
+        case .loop, .endLoop, .stitch, .ifBridgeUp, .otherwise, .endIf, .whileClear, .endWhile: break
         }
     }
 
