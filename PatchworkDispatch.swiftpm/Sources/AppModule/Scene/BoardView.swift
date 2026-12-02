@@ -1,5 +1,5 @@
 #if canImport(UIKit)
-// Linux has its own, on Cacao: Sources/Linux/BoardView.swift at the repository's root.
+// Linux has its own, on Cacao: Sources/Linux/LinuxBoardView.swift at the repository's root.
 import SceneKit
 import SwiftUI
 
