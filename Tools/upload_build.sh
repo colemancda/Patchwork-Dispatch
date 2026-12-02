@@ -13,6 +13,10 @@
 #
 # The app is signed with PatchworkDispatch.entitlements, beside this script, since an app package
 # has no place to declare entitlements: Game Center's achievements need its entitlement.
+#
+# For the same reason the Info.plist's ITSAppUsesNonExemptEncryption is set here: the app uses no
+# encryption of its own (Game Center's goes through the system), and saying so in the build
+# spares answering App Store Connect's export compliance question for each one.
 set -euo pipefail
 
 HERE=${0:A:h}
@@ -24,12 +28,15 @@ rm -rf "$ARCHIVE" "$DD/export"
 xcodebuild -scheme PatchworkDispatch -destination "generic/platform=iOS" -configuration Release \
     -derivedDataPath "$DD/release" -archivePath "$ARCHIVE" -allowProvisioningUpdates archive \
     'OTHER_LDFLAGS=$(inherited) -Xclang-linker -isysroot -Xclang-linker $(SDKROOT)' \
-    "CODE_SIGN_ENTITLEMENTS=$HERE/PatchworkDispatch.entitlements"
+    "CODE_SIGN_ENTITLEMENTS=$HERE/PatchworkDispatch.entitlements" \
+    INFOPLIST_KEY_ITSAppUsesNonExemptEncryption=NO
 
 app="$ARCHIVE/Products/Applications/Patchwork Dispatch.app"
 xcrun vtool -show-build "$app/Patchwork Dispatch" | grep -E "minos|sdk"
 codesign -d --entitlements - "$app" 2>/dev/null | grep -q game-center ||
     { echo "The archive is missing the Game Center entitlement" >&2; exit 1; }
+[[ $(/usr/libexec/PlistBuddy -c "Print ITSAppUsesNonExemptEncryption" "$app/Info.plist") == false ]] ||
+    { echo "The archive's Info.plist does not declare its encryption" >&2; exit 1; }
 
 cat > "$DD/ExportOptions.plist" <<'EOF'
 <?xml version="1.0" encoding="UTF-8"?>
