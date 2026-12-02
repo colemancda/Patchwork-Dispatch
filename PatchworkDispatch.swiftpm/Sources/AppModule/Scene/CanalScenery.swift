@@ -59,12 +59,19 @@ extension BoardScene {
     /// How fast the canal runs toward its sluice, in metres a second (x, z).
     static let canalFlow = SIMD2<Float>(0, 0.16)
 
-    /// A drawbridge over the canal tile `point`, crossed east to west: the deck hinges on the west
-    /// bank and swings down across the water while `down` is true.
-    func addDrawbridge(at point: Point, down: @escaping (SimState) -> Bool) {
+    /// A drawbridge over the water tile `point`, crossed toward `across` (east by default) with its
+    /// deck level with `top`: it hinges on the bank it is walked onto from and swings down across
+    /// the water while `down` is true.
+    func addDrawbridge(at point: Point, across: Direction = .east, top: Float = 0,
+                       down: @escaping (SimState) -> Bool) {
+        // Turned so the deck spans toward `across`, hinged on the side it is walked onto from.
+        let base = SCNNode()
+        base.simdPosition = SIMD3(worldX(point.x), top - 0.04, worldZ(point.z))
+        base.simdEulerAngles.y = BoardScene.turn(toward: across) + .pi / 2
+        scene.rootNode.addChildNode(base)
         let hinge = SCNNode()
-        hinge.simdPosition = SIMD3(worldX(point.x) - 0.49, -0.04, worldZ(point.z))
-        scene.rootNode.addChildNode(hinge)
+        hinge.simdPosition = SIMD3(-0.49, 0, 0)
+        base.addChildNode(hinge)
         addModel("canal-drawbridge-fit", at: .zero, in: hinge)
         followers.append { from, to, e in
             hinge.simdEulerAngles.z = 1.38 * (1 - BoardScene.blend(down(from), down(to), e))
