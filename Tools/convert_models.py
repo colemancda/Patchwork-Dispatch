@@ -2,8 +2,9 @@
 
 SceneKit cannot read glTF, so each model in Tools/models.json is imported into Blender, given the
 scale and origin the web game gives it at load time (core/assets.js normalizeModel), and exported
-as a Y-up USDZ with a UsdPreviewSurface material (base colour, normal, roughness, metalness). The
-Swift game then loads each file and places it without measuring it first.
+as a Y-up USDZ with a UsdPreviewSurface material (base colour, normal, roughness, metalness), its
+PNG textures re-encoded as JPEG by compress_models.py. The Swift game then loads each file and
+places it without measuring it first.
 
 Run with Blender 4.2 or later (tested with 5.3):
 
@@ -27,6 +28,8 @@ import bpy
 from mathutils import Matrix, Vector
 
 HERE = pathlib.Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import compress_models  # noqa: E402
 REPO = HERE.parent
 DEFAULT_OUT = REPO / "PatchworkDispatch.swiftpm" / "Sources" / "AppModule" / "Resources" / "Models"
 
@@ -106,6 +109,8 @@ def convert(entry, source, out):
         export_global_up_selection="Y",
         export_global_forward_selection="NEGATIVE_Z",
     )
+    # The normal and roughness maps come out as PNG, which the uncompressed USDZ keeps at full size.
+    compress_models.compress(target)
     # The same box in the exported Y-up axes: (x, y, z) = (x, z, -y).
     y_up_low = (low.x, low.z, -high.y)
     y_up_high = (high.x, high.z, -low.y)
