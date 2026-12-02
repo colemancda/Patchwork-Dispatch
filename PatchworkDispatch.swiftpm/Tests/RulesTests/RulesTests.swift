@@ -157,6 +157,24 @@ struct ProgramTests {
 
 @Suite("Moves the web trace never reaches")
 struct EdgeMoveTests {
+    @Test("The courier keeps to paths, stairs and bridges")
+    func keepsToWalkways() {
+        // Garden Workshop's start is on the path; north of it is grass.
+        var state = SimState(level: .garden)
+        state.heading = Direction.north.rawValue
+        let next = Level.garden.execute(.move, in: state)
+        #expect(next.result == .blocked)
+        #expect(next.message == "Keep to the path, stairs and bridges.")
+        #expect(next.position == Level.garden.start)
+        // Stairs, bridges and filled water are walkways without being paved.
+        #expect(Level.canal.isWalkway(Point(2, 2)))
+        #expect(Level.canal.isWalkway(Point(4, 1)))
+        #expect(Level.cascade.isWalkway(Point(3, 3)))
+        #expect(Level.terraces.isWalkway(Point(5, 5)))
+        #expect(!Level.crates.isWalkway(Point(3, 4)))
+        #expect(Level.crates.isWalkway(Point(3, 4), filled: [Point(3, 4)]))
+    }
+
     @Test("The windmill blocks")
     func windmill() {
         var state = SimState(level: .meadow)
@@ -196,14 +214,16 @@ struct EdgeMoveTests {
 
     @Test("A crate cannot be pushed onto the socket")
     func crateOntoSocket() {
+        // On the paved approach to the socket, over water the other crate has filled.
         var state = SimState(level: .crates)
-        state.position = Point(1, 1)
-        state.heading = Direction.east.rawValue
-        state.crates = [Point(2, 1), Point(1, 6)]
+        state.position = Point(3, 3)
+        state.heading = Direction.north.rawValue
+        state.crates = [Point(3, 2), nil]
+        state.filled = [Point(3, 3)]
         let next = Level.crates.execute(.move, in: state)
         #expect(next.result == .blocked)
         #expect(next.message == "Keep the crate off the cell and the socket.")
-        #expect(next.crates == [Point(2, 1), Point(1, 6)])
+        #expect(next.crates == [Point(3, 2), nil])
     }
 }
 
