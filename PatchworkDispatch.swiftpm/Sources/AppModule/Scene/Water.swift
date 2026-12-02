@@ -1,5 +1,9 @@
 import SceneKit
+#if canImport(UIKit)
 import UIKit
+#else
+import Foundation
+#endif
 
 /// Moving water, made the way Learn to Code's worlds make theirs: the surface's texture is laid in
 /// world space and wobbles over time in the shader, glints come and go on top, and falls are
