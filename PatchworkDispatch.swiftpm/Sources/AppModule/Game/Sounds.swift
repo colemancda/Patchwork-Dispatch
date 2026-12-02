@@ -1,3 +1,4 @@
+#if canImport(AVFoundation)
 import AVFoundation
 import Observation
 import Rules
@@ -118,7 +119,7 @@ final class Sounds {
     }
 
     private static func load(_ name: String) -> AVAudioPCMBuffer? {
-        guard let url = Bundle.main.url(forResource: name, withExtension: "m4a", subdirectory: "Sounds"),
+        guard let url = Bundle.module.url(forResource: name, withExtension: "m4a", subdirectory: "Sounds"),
               let file = try? AVAudioFile(forReading: url),
               let buffer = AVAudioPCMBuffer(pcmFormat: file.processingFormat,
                                             frameCapacity: AVAudioFrameCount(file.length)) else { return nil }
@@ -126,3 +127,4 @@ final class Sounds {
         return buffer
     }
 }
+#endif
