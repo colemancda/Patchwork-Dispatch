@@ -136,6 +136,14 @@ struct MissionHeader: View {
             }
             Spacer(minLength: 0)
             Button {
+                GameCenter.shared.showAchievements()
+            } label: {
+                Image(systemName: "trophy.fill")
+                    .frame(minWidth: compact ? 32 : 44, minHeight: compact ? 32 : 44)
+                    .contentShape(Rectangle())
+            }
+            .accessibilityLabel("Achievements")
+            Button {
                 sounds.isOn.toggle()
             } label: {
                 Image(systemName: sounds.isOn ? "speaker.wave.2.fill" : "speaker.slash.fill")
