@@ -427,3 +427,47 @@ struct TwinsTests {
         #expect(Command.otherwise.label == "Else")
     }
 }
+
+@Suite("Millrace Falls")
+struct FallsTests {
+    let falls = Level.falls
+
+    @Test("The solution wins however the windmill sets the bridges")
+    func everyArrangement() {
+        #expect(Run.arrangements(of: falls).count == 4)
+        for raised in Run.arrangements(of: falls) {
+            var run = Run(level: falls, program: falls.solution, raised: raised)
+            run.finish()
+            #expect(run.state.result == .won, "fails with \(raised) raised")
+        }
+        #expect(falls.solution.main.count == falls.limit)
+    }
+
+    @Test("The river and its bridges sit at their terrace's height")
+    func heights() {
+        #expect(falls.height(at: Point(3, 8)) == 0)
+        #expect(falls.height(at: Point(3, 4)) == Level.terraceRise)
+        #expect(falls.height(at: Point(0, 5)) == Level.terraceRise)
+        #expect(falls.height(at: Point(8, 1)) == 2 * Level.terraceRise)
+        #expect(falls.height(at: Point(4, 1)) == 2 * Level.terraceRise)
+    }
+
+    @Test("The river, raised bridges and the windmill block the way")
+    func blocking() {
+        var state = SimState(level: falls, raised: [Point(4, 8), Point(4, 4)])
+        #expect(falls.execute(.move, in: state).message == "The bridge is up. Cross by its twin.")
+        state.position = Point(2, 9)
+        #expect(falls.execute(.move, in: state).message == "The river blocks the way. Cross on a bridge.")
+        state.position = Point(6, 1)
+        #expect(falls.execute(.move, in: state).message == "The windmill blocks the way.")
+    }
+
+    @Test("Climbing without choosing a bridge wins only by luck")
+    func needsElse() {
+        let straight = Program(main: .init(keys: "pick loop2 move move move move endloop drop"))
+        var lucky = Run(level: falls, program: straight, raised: [Point(3, 8), Point(3, 4)])
+        lucky.finish()
+        #expect(lucky.state.load == .delivered)
+        #expect(lucky.state.message == Run.luckyMessage)
+    }
+}
